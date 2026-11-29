@@ -693,6 +693,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "run.interrupt":
     case "run.output.submit":
     case "queued-message.promote-to-steer":
+    case "steer.send-now":
     case "queued-run.start":
     case "queue.resume":
     case "queued-run.reorder":
@@ -12119,6 +12120,79 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     },
   );
 
+  // Send now on a steer the agent has not read: the provider sends it again at once.
+  const dispatchSteerSendNow = Effect.fn("Orchestrator.dispatchSteerSendNow")(function* (
+    command: Extract<OrchestrationV2Command, { readonly type: "steer.send-now" }>,
+    events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+    effects: Ref.Ref<Array<PendingOrchestrationEffectV2>>,
+  ) {
+    const projection = yield* loadProjectionForCommand(
+      command,
+      ["runs", "attempts", "providerThreads", "providerTurns", "turnItems"],
+      { turnItemTypes: ["user_message"], turnItemStatuses: ["pending"] },
+    );
+    const item = projection.turnItems.find(
+      (candidate) =>
+        candidate.type === "user_message" &&
+        candidate.messageId === command.messageId &&
+        candidate.status === "pending" &&
+        (candidate.inputIntent === "steer" || candidate.inputIntent === "promoted_queued_to_steer"),
+    );
+    const run = projection.runs.find((candidate) => candidate.id === item?.runId);
+    const providerTurn = run === undefined ? undefined : providerTurnForRun(projection, run);
+    const providerThread = projection.providerThreads.find(
+      (candidate) => candidate.id === providerTurn?.providerThreadId,
+    );
+    const providerSessionId = providerThread?.providerSessionId;
+    // Once the agent read the steer, or its turn ended, nothing is left to hurry.
+    if (
+      item?.type !== "user_message" ||
+      item.sentNow === true ||
+      run === undefined ||
+      !isLiveRun(run) ||
+      providerTurn?.status !== "running" ||
+      providerThread === undefined ||
+      // Only Claude can take a queued prompt back and send it again at once.
+      providerThread.driver !== "claudeAgent" ||
+      providerSessionId == null ||
+      (yield* stopReachedRun(command, command.threadId, run.id))
+    ) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: `Message ${command.messageId} is not a Claude steer waiting to be read.`,
+      });
+    }
+    const now = yield* DateTime.now;
+    yield* emit(
+      events,
+      command,
+    )({
+      type: "turn-item.updated",
+      threadId: command.threadId,
+      runId: run.id,
+      ...(item.nodeId === null ? {} : { nodeId: item.nodeId }),
+      providerInstanceId: run.providerInstanceId,
+      occurredAt: now,
+      payload: { ...item, sentNow: true, updatedAt: now },
+    });
+    yield* Ref.update(effects, (existing) => [
+      ...existing,
+      {
+        id: `effect:${command.commandId}:provider-turn.steer-now:${providerTurn.id}`,
+        commandId: command.commandId,
+        threadId: command.threadId,
+        request: {
+          type: "provider-turn.steer-now",
+          providerSessionId,
+          providerThreadId: providerThread.id,
+          providerTurnId: providerTurn.id,
+          messageId: command.messageId,
+        },
+      } satisfies PendingOrchestrationEffectV2,
+    ]);
+  });
+
   const dispatchQueuedMessagePromoteToSteer = Effect.fn(
     "Orchestrator.dispatchQueuedMessagePromoteToSteer",
   )(function* (
@@ -16348,6 +16422,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         break;
       case "thread.stop":
         cancelUnsettledEffects = yield* dispatchThreadStop(command, events, effects);
+        break;
+      case "steer.send-now":
+        yield* dispatchSteerSendNow(command, events, effects);
         break;
       case "queued-message.promote-to-steer":
         cancelUnsettledEffects = yield* dispatchQueuedMessagePromoteToSteer(

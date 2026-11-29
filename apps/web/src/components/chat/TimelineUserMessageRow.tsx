@@ -7,6 +7,7 @@ import { findRevealRef } from "./markdownFindContext";
 import {
   type EnvironmentId,
   type MessageId,
+  type OrchestrationV2TurnItem,
   type ScheduledTaskId,
   type ServerProviderSkill,
   ThreadId,
@@ -14,7 +15,15 @@ import {
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { resolveUserMessagePresentation } from "@t3tools/client-runtime/user-message";
 import { Link } from "@tanstack/react-router";
-import { useQuietThreadShell } from "../../state/entities";
+import { useQuietThreadProjection, useQuietThreadShell } from "../../state/entities";
+import {
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@t3tools/client-runtime/state/runtime";
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { threadEnvironment } from "../../state/threads";
+import { useAtomCommand } from "../../state/use-atom-command";
+import { toastManager } from "../ui/toast";
 import { useEnvironment } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
@@ -32,6 +41,7 @@ import {
 } from "../../types";
 import ChatMarkdown from "../ChatMarkdown";
 import {
+  ArrowUpIcon,
   CalendarClockIcon,
   ChevronDownIcon,
   DownloadIcon,
@@ -320,6 +330,7 @@ function AutomationMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mess
         <UserMessageIntentMarker
           intent={row.message.inputIntent}
           unread={row.projectedItem?.item.status === "pending"}
+          item={row.projectedItem?.item}
         />
       ) : null}
       <div
@@ -923,6 +934,7 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
         <UserMessageIntentMarker
           intent={row.message.inputIntent}
           unread={row.projectedItem?.item.status === "pending"}
+          item={row.projectedItem?.item}
         />
       ) : null}
       {mediaAboveText ? (
@@ -1139,12 +1151,14 @@ const ACTIONS_REVEAL_CLASS_NAME =
 function UserMessageIntentMarker({
   intent,
   unread,
+  item,
 }: {
   readonly intent: "steer" | "promoted_queued_to_steer";
   readonly unread: boolean;
+  readonly item: OrchestrationV2TurnItem | undefined;
 }) {
   const gt = useGT();
-  return (
+  const marker = (
     <SharedTooltipTrigger
       render={
         <div
@@ -1166,6 +1180,64 @@ function UserMessageIntentMarker({
       {unread
         ? gt("Steer · waiting to be read")
         : gt("Steer", { $context: "noun, a message that steers the running turn" })}
+    </SharedTooltipTrigger>
+  );
+  if (!unread || item?.type !== "user_message") return marker;
+  return (
+    <div className="flex items-center justify-end gap-1">
+      {marker}
+      <SteerSendNowButton item={item} />
+    </div>
+  );
+}
+
+/** Sends an unread Claude steer at once, as Claude Code's Ctrl+Enter does. */
+function SteerSendNowButton({
+  item,
+}: {
+  readonly item: Extract<OrchestrationV2TurnItem, { readonly type: "user_message" }>;
+}) {
+  const ctx = use(TimelineRowCtx);
+  const gt = useGT();
+  const m = useMessages();
+  const threadRef = ctx.threadRef;
+  const projection = useQuietThreadProjection(threadRef)?.projection;
+  const sendSteerNow = useAtomCommand(threadEnvironment.sendSteerNow);
+  const [busy, setBusy] = useState(false);
+  const driver = projection?.providerThreads.find(
+    (candidate) => candidate.id === item.providerThreadId,
+  )?.driver;
+  if (threadRef === null || driver !== "claudeAgent" || item.sentNow === true) return null;
+  const onClick = async () => {
+    setBusy(true);
+    const result = await sendSteerNow({
+      environmentId: threadRef.environmentId,
+      input: { threadId: threadRef.threadId, messageId: item.messageId },
+    });
+    setBusy(false);
+    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+      const error = squashAtomCommandFailure(result);
+      toastManager.add({
+        type: "error",
+        title: gt("Could not send steer now"),
+        description:
+          error instanceof Error
+            ? (thrownErrorMessage(error, m) ?? error.message)
+            : gt("An error occurred."),
+      });
+    }
+  };
+  return (
+    <SharedTooltipTrigger
+      render={
+        <Button size="xs" variant="ghost-muted" disabled={busy} onClick={() => void onClick()} />
+      }
+      label={gt(
+        "Send this steer now. Claude moves running commands and subagents to the background and reads it at once.",
+      )}
+    >
+      <ArrowUpIcon />
+      <T>Send now</T>
     </SharedTooltipTrigger>
   );
 }
