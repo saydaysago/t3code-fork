@@ -4,7 +4,7 @@ run-name: "Fork release ${{ inputs.version }}"
 # Builds this fork's server CLI (Linux x64), Windows desktop installer and
 # Android APK, and publishes them as one GitHub release. The release layout
 # matches upstream's, so `t3 update` and the desktop updater read it directly:
-# the CLI downloads from this repository (packages/shared/src/cliRelease.ts),
+# the CLI downloads from saydaysago/t3code-fork (packages/shared/src/cliRelease.ts),
 # and the desktop updater feed comes from GITHUB_REPOSITORY at build time.
 #
 # Version scheme: upstream X.Y.Z plus fork build N is X.Y.(Z*100+N), so fork
