@@ -285,6 +285,10 @@ export interface PromoteQueuedRunInput extends ThreadCommandInput {
   readonly targetRunId: RunId;
 }
 
+export interface SendSteerNowInput extends ThreadCommandInput {
+  readonly messageId: MessageId;
+}
+
 export interface CancelQueuedRunInput extends ThreadCommandInput {
   readonly runId: RunId;
 }
@@ -1227,6 +1231,19 @@ export const resumeThreadQueue = Effect.fn("EnvironmentCommands.resumeThreadQueu
         : { type: "queued-run.start" as const, runId: input.runId }),
       commandId: yield* allocateCommandId(input),
       threadId: input.threadId,
+    }),
+  );
+});
+
+export const sendSteerNow = Effect.fn("EnvironmentCommands.sendSteerNow")(function* (
+  input: SendSteerNowInput,
+) {
+  return yield* resendAfterSocketLoss(
+    dispatch({
+      type: "steer.send-now",
+      commandId: yield* allocateCommandId(input),
+      threadId: input.threadId,
+      messageId: input.messageId,
     }),
   );
 });
