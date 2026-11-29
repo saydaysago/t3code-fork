@@ -1446,6 +1446,12 @@ function ThreadRouteContent(
               inspectorMode={inspectorMode}
               onOpenFilesInspector={handleOpenFilesInspector}
               onReturnToThread={props.onReturnToThread}
+              usage={{
+                environmentId: selectedThread.environmentId,
+                threadId: selectedThread.id,
+                serverConfig,
+                modelSelection: selectedThread.modelSelection,
+              }}
             />
           )
         }
