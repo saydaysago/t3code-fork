@@ -74,6 +74,19 @@ export interface ProviderTurnControlServiceV2Shape {
     readonly messageId: MessageId;
     readonly modelSelection?: ModelSelection;
   }) => Effect.Effect<void, ProviderTurnControlError>;
+  /** Best effort: a turn that ended or a session that is gone leaves the steer as it is. */
+  readonly sendSteerNow: (input: {
+    readonly threadId: ThreadId;
+    readonly providerSessionId: ProviderSessionId;
+    readonly providerThreadId: ProviderThreadId;
+    readonly providerTurnId: ProviderTurnId;
+    readonly messageId: MessageId;
+  }) => Effect.Effect<
+    void,
+    | ProjectionStore.ProjectionStoreV2Error
+    | ProviderSessionManager.ProviderSessionManagerV2Error
+    | ProviderAdapter.ProviderAdapterV2Error
+  >;
   /** Best effort: a turn that ended or moved sessions picks the selection up when it next starts. */
   readonly applyModelSelection: (input: {
     readonly threadId: ThreadId;
@@ -263,6 +276,25 @@ export const layer: Layer.Layer<
           });
         },
       ),
+      sendSteerNow: Effect.fn("ProviderTurnControlService.sendSteerNow")(function* (input) {
+        const { providerThread, providerTurn } = yield* projections.getRunningTurnContext(
+          input.threadId,
+        );
+        if (
+          providerThread?.id !== input.providerThreadId ||
+          providerThread.providerSessionId !== input.providerSessionId ||
+          providerTurn?.id !== input.providerTurnId
+        ) {
+          return;
+        }
+        const session = yield* sessions.get(input.providerSessionId);
+        if (Option.isNone(session) || session.value.sendSteerNow === undefined) return;
+        yield* session.value.sendSteerNow({
+          providerThread,
+          providerTurnId: providerTurn.id,
+          messageId: input.messageId,
+        });
+      }),
       applyThreadTitle: Effect.fn("ProviderTurnControlService.applyThreadTitle")(function* (input) {
         const { thread, providerThreads } = yield* projections.getThreadRecords(input.threadId, [
           "providerThreads",
