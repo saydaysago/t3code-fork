@@ -986,6 +986,15 @@ export interface ProviderAdapterSessionRuntime {
   readonly steerTurn: (
     input: ProviderAdapterSteerInput,
   ) => Effect.Effect<void, ProviderAdapterError>;
+  /**
+   * Sends a steer the agent has not read yet at once, as Claude Code's Ctrl+Enter does.
+   * A steer already read, or one this process never held, is left alone.
+   */
+  readonly sendSteerNow?: (input: {
+    readonly providerThread: OrchestrationV2ProviderThread;
+    readonly providerTurnId: ProviderTurnId;
+    readonly messageId: MessageId;
+  }) => Effect.Effect<void, ProviderAdapterError>;
   /** Applies a thread's new selection to its running process where the provider can; otherwise it waits for the next turn. */
   readonly applyModelSelection?: (input: {
     readonly providerThread: OrchestrationV2ProviderThread;
