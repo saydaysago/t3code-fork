@@ -69,7 +69,7 @@ export function useThreadUsageMenu(input: ThreadUsageMenuInput | null): AppBarMe
                 percent: Math.round(context.usedPercentage),
               })
             : m(msg("Context: {tokens} tokens"), { tokens: formatTokens(context.usedTokens ?? 0) }),
-        ...(context.maxTokens !== null
+        ...(context.maxTokens != null
           ? {
               subtitle: m(msg("{used} of {max} tokens"), {
                 used: formatTokens(context.usedTokens ?? 0),
