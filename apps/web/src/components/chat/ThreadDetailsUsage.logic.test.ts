@@ -162,6 +162,7 @@ describe("resolveThreadHttpQuotas", () => {
       quotaAccounts: [
         { id: "bound", label: "Work plan", providerInstanceId: instanceId, windows: [window] },
         { id: "unbound", label: "Unbound", windows: [window] },
+        { id: "glm", label: "GLM", modelPatterns: ["ZAI", "glm"], windows: [window] },
         {
           id: "other",
           label: "Other plan",
@@ -174,5 +175,15 @@ describe("resolveThreadHttpQuotas", () => {
       resolveThreadHttpQuotas(instanceId, [source]).map((quota) => quota.accountLabel),
     ).toEqual(["Work plan"]);
     expect(resolveThreadHttpQuotas(null, [source])).toEqual([]);
+    expect(
+      resolveThreadHttpQuotas(null, [source], "litellm/zai/glm-5.4").map(
+        (quota) => quota.accountLabel,
+      ),
+    ).toEqual(["GLM"]);
+    expect(
+      resolveThreadHttpQuotas(instanceId, [source], "minimax/MiniMax-M3").map(
+        (quota) => quota.accountLabel,
+      ),
+    ).toEqual(["Work plan"]);
   });
 });

@@ -3871,6 +3871,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
     readonly backgroundTasks?: (
       toolUseId: string,
     ) => Effect.Effect<boolean, ClaudeAdapterV2.ClaudeAgentSdkQueryRunnerError>;
+    readonly cancelQueuedMessage?: ClaudeAdapterV2.ClaudeAgentSdkQuerySession["cancelQueuedMessage"];
     readonly mcp?: Pick<
       ClaudeAdapterV2.ClaudeAgentSdkQuerySession,
       "mcpServerStatus" | "readMcpResource" | "callMcpTool"
@@ -4012,6 +4013,9 @@ describe("ClaudeAdapterV2 background wake turns", () => {
                       renameCalls.push(title);
                     }).pipe(Effect.andThen(() => options?.renameSession?.(title) ?? Effect.void)),
                   backgroundTasks: options?.backgroundTasks ?? (() => Effect.succeed(false)),
+                  ...(options?.cancelQueuedMessage === undefined
+                    ? {}
+                    : { cancelQueuedMessage: options.cancelQueuedMessage }),
                   mcpServerStatus: options?.mcp?.mcpServerStatus ?? Effect.succeed([]),
                   readMcpResource: () => Effect.die("unexpected MCP resource read"),
                   callMcpTool: () => Effect.die("unexpected MCP tool call"),
@@ -4055,6 +4059,9 @@ describe("ClaudeAdapterV2 background wake turns", () => {
                     renameCalls.push(title);
                   }).pipe(Effect.andThen(() => options?.renameSession?.(title) ?? Effect.void)),
                 backgroundTasks: options?.backgroundTasks ?? (() => Effect.succeed(false)),
+                ...(options?.cancelQueuedMessage === undefined
+                  ? {}
+                  : { cancelQueuedMessage: options.cancelQueuedMessage }),
                 mcpServerStatus: options?.mcp?.mcpServerStatus ?? Effect.succeed([]),
                 readMcpResource:
                   options?.mcp?.readMcpResource ??
@@ -4726,6 +4733,132 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         ),
       ),
     ),
+  );
+
+  it.effect.each(["queued", "reading"] as const)(
+    "sends a waiting steer again at once when Claude still has it %s",
+    (state) =>
+      Effect.gen(function* () {
+        const idAllocator = yield* IdAllocator.IdAllocatorV2;
+        const cancelled: Array<string> = [];
+        const frames: { offer?: (message: SDKMessage) => Effect.Effect<void> } = {};
+        const harness = yield* makeWakeHarnessWithOptions({
+          // Claude reports the cancel on the stream before it answers the request.
+          cancelQueuedMessage: (uuid) =>
+            Effect.gen(function* () {
+              cancelled.push(uuid);
+              if (state === "reading") return false;
+              yield* frames.offer!(
+                claudeSdkFrame({
+                  type: "command_lifecycle",
+                  command_uuid: uuid,
+                  state: "cancelled",
+                  uuid: "00000000-0000-4000-8000-000000039601",
+                  session_id: WAKE_NATIVE_SESSION,
+                }),
+              );
+              return true;
+            }),
+        });
+        frames.offer = harness.offerAndWait;
+        const input = makeClaudeTestTurnInput({
+          threadId: harness.threadId,
+          providerThread: harness.providerThread,
+          now: yield* DateTime.now,
+          attemptId: RunAttemptId.make(`steer-send-now-${state}`),
+          text: "Run the build.",
+          attachments: [],
+        });
+        yield* harness.runtime.startTurn(input);
+        yield* harness.offerAndWait(
+          claudeSdkFrame({
+            ...makeAssistantTextFrame({
+              uuid: "00000000-0000-4000-8000-000000039602",
+              text: "Building.",
+            }),
+            user_message_uuids: [harness.promptUuid(0)],
+          }),
+        );
+        const providerTurnId = idAllocator.derive.providerTurn({
+          driver: ClaudeAdapterV2.CLAUDE_PROVIDER,
+          nativeTurnId: `turn:${input.attemptId}`,
+        });
+        const messageId = MessageId.make("steer-send-now");
+        yield* harness.runtime.steerTurn({
+          threadId: harness.threadId,
+          runId: input.runId,
+          providerThread: harness.providerThread,
+          providerTurnId,
+          message: {
+            createdBy: "user",
+            creationSource: "web",
+            messageId,
+            text: "Stop and look at this.",
+            attachments: [],
+          },
+        });
+        const queuedUuid = harness.promptUuid(1);
+        const sendNow = harness.runtime.sendSteerNow!({
+          providerThread: harness.providerThread,
+          providerTurnId,
+          messageId,
+        });
+        yield* sendNow;
+        const steerStatuses = () =>
+          harness.events.flatMap((event) => (event.type === "steer.updated" ? [event.status] : []));
+        const expectStatuses = (expected: ReadonlyArray<string>) =>
+          harness
+            .until(() => steerStatuses().length >= expected.length)
+            .pipe(Effect.andThen(Effect.sync(() => assert.deepEqual(steerStatuses(), expected))));
+        assert.deepEqual(cancelled, [queuedUuid]);
+        // Claude's own cancel frame for the prompt taken back settles nothing.
+        yield* expectStatuses(["pending"]);
+        if (state === "reading") {
+          assert.lengthOf(harness.offeredMessages, 2);
+          return;
+        }
+        assert.lengthOf(harness.offeredMessages, 3);
+        const resent = harness.offeredMessages[2]!;
+        assert.equal(resent.priority, "now");
+        assert.deepEqual(resent.origin, { kind: "human" });
+        assert.notEqual(resent.uuid, queuedUuid);
+        assert.deepEqual(resent.message, harness.offeredMessages[1]!.message);
+        // A second press has nothing left to hurry.
+        yield* sendNow;
+        assert.lengthOf(cancelled, 1);
+        // Claude cuts the step short for it: the turn stays open and the steer is read under
+        // its new uuid.
+        yield* harness.offerAndWait(
+          claudeSdkFrame({
+            ...makeResultFrame({ uuid: "00000000-0000-4000-8000-000000039603", result: "" }),
+            subtype: "error_during_execution",
+            is_error: true,
+            terminal_reason: "aborted_streaming",
+            user_message_uuid: harness.promptUuid(0),
+          }),
+        );
+        assert.isFalse(harness.events.some((event) => event.type === "turn.terminal"));
+        yield* harness.offerAndWait(
+          claudeSdkFrame({
+            type: "command_lifecycle",
+            command_uuid: resent.uuid,
+            state: "started",
+            uuid: "00000000-0000-4000-8000-000000039604",
+            session_id: WAKE_NATIVE_SESSION,
+          }),
+        );
+        yield* expectStatuses(["pending", "completed"]);
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(
+          Layer.mergeAll(
+            IdAllocator.layer,
+            McpProviderSessions.layer,
+            NodeServices.layer,
+            NodeCrypto.layer,
+          ),
+        ),
+      ),
   );
 
   it.effect.each(["release-after", "cancel-after", "release-before", "resume-pending"] as const)(
