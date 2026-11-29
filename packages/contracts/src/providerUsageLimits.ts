@@ -88,6 +88,8 @@ export const HttpQuotaAccount = Schema.Struct({
   id: TrimmedNonEmptyString,
   label: TrimmedNonEmptyString,
   providerInstanceId: Schema.optional(ProviderInstanceId),
+  /** Also binds the windows to threads whose model id contains one of these, case-insensitive. */
+  modelPatterns: Schema.optional(Schema.Array(TrimmedNonEmptyString)),
   windows: Schema.Array(
     Schema.Struct({
       id: ServerProviderUsageWindow.fields.id,
