@@ -19,6 +19,8 @@ on:
         type: string
 
 permissions:
+  # release-desktop.yml reads this run's artifact list.
+  actions: read
   contents: read
 
 concurrency:
