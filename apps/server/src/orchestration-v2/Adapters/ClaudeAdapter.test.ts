@@ -4084,6 +4084,77 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 
+  it.effect("sends a waiting steer again at once when Claude still has it", () =>
+    Effect.gen(function* () {
+      const idAllocator = yield* IdAllocator.IdAllocatorV2;
+      const cancelled: Array<string> = [];
+      const h = yield* makeClaudeHarness({
+        query: {
+          onCancelQueuedMessage: (uuid, controller) =>
+            Effect.gen(function* () {
+              cancelled.push(uuid);
+              // Claude reports the cancel on the stream before it answers the request.
+              yield* controller.emitAndWait(F.commandLifecycle(uuid, "cancelled"));
+              return true;
+            }),
+        },
+      });
+      const turn = yield* h.startTurn("Run the build.");
+      yield* h.claude.emitAndWait(
+        F.assistantText("Building.", { userMessageUuids: [h.claude.promptUuid(0)] }),
+      );
+      const messageId = MessageId.make("steer-send-now");
+      yield* h.steerTurn(turn, "Stop and look at this.", { messageId });
+      const queuedUuid = h.claude.promptUuid(1);
+      const providerTurnId = idAllocator.derive.providerTurn({
+        driver: ClaudeAdapter.CLAUDE_PROVIDER,
+        nativeTurnId: `turn:${turn.attemptId}`,
+      });
+      assert.isDefined(h.runtime.sendSteerNow);
+      yield* h.runtime.sendSteerNow!({
+        providerThread: h.providerThread,
+        providerTurnId,
+        messageId,
+      });
+      assert.deepEqual(cancelled, [queuedUuid]);
+      const steerStatuses = () =>
+        h.harness.eventsOf("steer.updated").map((event) => event.status);
+      // Claude's own cancel frame for the prompt taken back settles nothing.
+      assert.deepEqual(steerStatuses(), ["pending"]);
+      const offers = h.claude.offers();
+      assert.lengthOf(offers, 3);
+      const resent = offers[2]!;
+      assert.equal(resent.priority, "now");
+      assert.deepEqual(resent.origin, { kind: "human" });
+      assert.notEqual(resent.uuid, queuedUuid);
+      assert.deepEqual(resent.message, offers[1]!.message);
+      // A second press has nothing left to hurry.
+      yield* h.runtime.sendSteerNow!({
+        providerThread: h.providerThread,
+        providerTurnId,
+        messageId,
+      });
+      assert.lengthOf(cancelled, 1);
+      // Claude cuts the step short for it: the turn stays open and the steer is read
+      // under its new uuid.
+      yield* h.claude.emitAndWait(
+        F.result({
+          result: "",
+          userMessageUuid: h.claude.promptUuid(0),
+          isError: true,
+          terminalReason: "aborted_streaming",
+        }),
+      );
+      assert.isEmpty(h.harness.terminals());
+      yield* h.claude.emitAndWait(F.commandLifecycle(resent.uuid, "started"));
+      yield* h.harness.awaitMatchingEvent(
+        () => steerStatuses().at(-1) === "completed",
+        "the re-sent steer read",
+      );
+      assert.deepEqual(steerStatuses(), ["pending", "completed"]);
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
   it.effect(
     "sends the model id Claude Code reported for the selected catalog model and pins alias custom models",
     () =>
