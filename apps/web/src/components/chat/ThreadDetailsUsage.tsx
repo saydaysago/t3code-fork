@@ -73,7 +73,7 @@ export function ThreadDetailsUsage({
   const nowMinute = useNowMinute();
   const now = Date.parse(`${nowMinute}:00Z`);
   const resolved = resolveThreadDetailsLimits(providerInstanceId, model, providers, sources, now);
-  const quotas = resolveThreadHttpQuotas(providerInstanceId, sources);
+  const quotas = resolveThreadHttpQuotas(providerInstanceId, sources, model);
   if (!resolved && quotas.length === 0) return null;
 
   return (
