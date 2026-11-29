@@ -1,6 +1,6 @@
 # saydaysago/t3code-fork
 
-This repository is upstream [pingdotgg/t3code](https://github.com/pingdotgg/t3code) at a stable release tag plus a small stack of commits on branch `fork`. Each upstream stable release gets the same commits applied again, then a fork release.
+This repository is a standalone copy (not a GitHub fork) of upstream [pingdotgg/t3code](https://github.com/pingdotgg/t3code) at a stable release tag plus a small stack of commits on branch `fork`. Each upstream stable release gets the same commits applied again, then a fork release.
 
 ## What the fork adds
 
