@@ -1531,6 +1531,12 @@ function ThreadRouteContent(
               hasSubagents={hasSubagents}
               onOpenAgentsInspector={handleOpenAgentsInspector}
               onReturnToThread={props.onReturnToThread}
+              usage={{
+                environmentId: selectedThread.environmentId,
+                threadId: selectedThread.id,
+                serverConfig,
+                modelSelection: selectedThread.modelSelection,
+              }}
             />
           )
         }
