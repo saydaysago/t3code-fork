@@ -423,6 +423,7 @@ import {
 } from "../files/filePath";
 import { useForkFromRun } from "./useForkFromRun";
 import { resolveUserMessageIntentBadge } from "./userMessageIntentBadge";
+import { SteerSendNowButton } from "./SteerSendNowButton";
 import {
   fileChipClipboardPath,
   fileChipMenu,
@@ -3126,6 +3127,13 @@ function renderFeedEntry(
                 />
               ) : null}
               {deliveryBadge}
+              {intentBadge ? (
+                <SteerSendNowButton
+                  environmentId={props.environmentId}
+                  threadId={props.threadId}
+                  item={message.projectedItem?.item}
+                />
+              ) : null}
               {intentBadge ? (
                 <Text
                   accessible={false}

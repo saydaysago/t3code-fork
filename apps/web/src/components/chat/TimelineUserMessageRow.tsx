@@ -9,6 +9,7 @@ import { findRevealRef } from "./markdownFindContext";
 import {
   type EnvironmentId,
   type MessageId,
+  type OrchestrationV2TurnItem,
   type ScheduledTaskId,
   ThreadId,
 } from "@t3tools/contracts/baseSchemas";
@@ -25,7 +26,16 @@ import { Link } from "@tanstack/react-router";
 import { SideThreadsOpenContext } from "../../hooks/useSideThreadTrigger";
 import { useThreadTitle } from "../../state/threadTitles";
 import { useEnvironmentLabel, useEnvironmentMachine } from "../../state/environments";
+import { useQuietThreadProjection } from "../../state/entities";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
+import {
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@t3tools/client-runtime/state/runtime";
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { threadEnvironment } from "../../state/threads";
+import { useAtomCommand } from "../../state/use-atom-command";
+import { toastManager } from "../ui/toast";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
@@ -44,6 +54,7 @@ import {
 import ChatMarkdown from "../ChatMarkdown";
 import {
   ArrowRightIcon,
+  ArrowUpIcon,
   CalendarClockIcon,
   ChevronDownIcon,
   DownloadIcon,
@@ -1418,7 +1429,8 @@ function UserMessageDeliveryMarker({ row }: { row: Extract<TimelineRow, { kind: 
     <span className="text-destructive">{gt({ context: "steer status" })`Cancelled`}</span>
   ) : null;
   if (!delivery.isSteer) return <div className={className}>{problem}</div>;
-  return (
+  const item = row.projectedItem?.item;
+  const marker = (
     <SharedTooltipTrigger
       render={<div className={className} data-user-message-intent={intent} />}
       label={
@@ -1439,6 +1451,64 @@ function UserMessageDeliveryMarker({ row }: { row: Extract<TimelineRow, { kind: 
         : gt({ context: "noun, a message that steers the running turn" })`Steer`}
       {problem ? <span aria-hidden="true">·</span> : null}
       {problem}
+    </SharedTooltipTrigger>
+  );
+  if (!unread || item?.type !== "user_message") return marker;
+  return (
+    <div className="flex items-center justify-end gap-1">
+      {marker}
+      <SteerSendNowButton item={item} />
+    </div>
+  );
+}
+
+/** Sends an unread Claude steer at once, as Claude Code's Ctrl+Enter does. */
+function SteerSendNowButton({
+  item,
+}: {
+  readonly item: Extract<OrchestrationV2TurnItem, { readonly type: "user_message" }>;
+}) {
+  const ctx = use(TimelineRowCtx);
+  const gt = useGT();
+  const m = useMessages();
+  const threadRef = ctx.threadRef;
+  const projection = useQuietThreadProjection(threadRef)?.projection;
+  const sendSteerNow = useAtomCommand(threadEnvironment.sendSteerNow);
+  const [busy, setBusy] = useState(false);
+  const driver = projection?.providerThreads.find(
+    (candidate) => candidate.id === item.providerThreadId,
+  )?.driver;
+  if (threadRef === null || driver !== "claudeAgent" || item.sentNow === true) return null;
+  const onClick = async () => {
+    setBusy(true);
+    const result = await sendSteerNow({
+      environmentId: threadRef.environmentId,
+      input: { threadId: threadRef.threadId, messageId: item.messageId },
+    });
+    setBusy(false);
+    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+      const error = squashAtomCommandFailure(result);
+      toastManager.add({
+        type: "error",
+        title: gt("Could not send steer now"),
+        description:
+          error instanceof Error
+            ? (thrownErrorMessage(error, m) ?? error.message)
+            : gt("An error occurred."),
+      });
+    }
+  };
+  return (
+    <SharedTooltipTrigger
+      render={
+        <Button size="xs" variant="ghost-muted" disabled={busy} onClick={() => void onClick()} />
+      }
+      label={gt(
+        "Send this steer now. Claude moves running commands and subagents to the background and reads it at once.",
+      )}
+    >
+      <ArrowUpIcon />
+      <T>Send now</T>
     </SharedTooltipTrigger>
   );
 }

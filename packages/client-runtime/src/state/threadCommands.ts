@@ -45,6 +45,7 @@ import {
   mergeThreadBack,
   promoteQueuedRun,
   reorderQueuedRun,
+  sendSteerNow,
   resumeThreadQueue,
   retryWorkspacePreparation,
   linkThreadPullRequest,
@@ -318,6 +319,7 @@ export function createThreadEnvironmentAtoms<R, E>(
     }),
     resumeThreadQueue: threadCommand("resume-queue", resumeThreadQueue),
     promoteQueuedRun: threadCommand("promote-queued-run", promoteQueuedRun),
+    sendSteerNow: threadCommand("send-steer-now", sendSteerNow),
     cancelQueuedRun: threadCommand("cancel-queued-run", cancelQueuedRun),
     reorderQueuedRun: threadCommand("reorder-queued-run", reorderQueuedRun),
     retryWorkspacePreparation: threadCommand(
