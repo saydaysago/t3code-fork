@@ -14,6 +14,7 @@ import {
   instanceHubs,
   sortUsageWindows,
   type LimitPoolWindow,
+  threadHttpQuotas,
 } from "@t3tools/shared/usageLimits";
 import { limitsNotice } from "@t3tools/shared/usageLimitsCopy";
 
@@ -55,21 +56,9 @@ export function resolveThreadDetailsLimits(
 export function resolveThreadHttpQuotas(
   providerInstanceId: ProviderInstanceId | null,
   sources: UsageLimitSourceSnapshots,
+  model: string | null = null,
 ) {
-  if (providerInstanceId === null) return [];
-  return sources.flatMap((source) =>
-    source.kind === "http"
-      ? (source.quotaAccounts ?? []).flatMap((account) =>
-          account.providerInstanceId === providerInstanceId
-            ? account.windows.map((window) => ({
-                key: JSON.stringify([source.id, account.id, window.id]),
-                accountLabel: account.label,
-                window,
-              }))
-            : [],
-        )
-      : [],
-  );
+  return threadHttpQuotas(providerInstanceId, model, sources);
 }
 
 export function nextPoolReset(window: LimitPoolWindow, now: number) {
