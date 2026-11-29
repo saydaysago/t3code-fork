@@ -800,6 +800,80 @@ function PoolSection({
   );
 }
 
+type HttpQuotaAccountView = NonNullable<
+  ReturnType<typeof collectHttpQuotaSources>[number]["quotaAccounts"]
+>[number];
+
+/** An HTTP quota account, drawn like a provider pool: one card and one bar per window. */
+function HttpQuotaSection({
+  account,
+  now,
+}: {
+  readonly account: HttpQuotaAccountView;
+  readonly now: number;
+}) {
+  const m = useMessages();
+  const gt = useGT();
+  const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
+  const hue = accountHue(account.label);
+  const color = `oklch(0.7 0.14 ${hue})`;
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="flex items-center gap-2 text-sm font-medium text-foreground">
+        <span
+          aria-hidden
+          className="inline-flex size-5 shrink-0 items-center justify-center rounded-md text-3xs leading-none font-semibold"
+          style={{ backgroundColor: `oklch(0.85 0.08 ${hue})`, color: `oklch(0.35 0.1 ${hue})` }}
+        >
+          {account.label.slice(0, 1).toUpperCase()}
+        </span>
+        {account.label}
+      </h2>
+      {account.windows.map((window) => {
+        const remaining = remainingPercent(window);
+        const resetsIn = formatResetsIn(window, now, m);
+        const displayed = usageLimitDisplayPercent(remaining, showUsed);
+        return (
+          <div
+            key={window.id}
+            className="grid items-center gap-x-6 gap-y-3 rounded-lg border border-border/60 p-4 md:grid-cols-[11rem_minmax(0,1fr)]"
+          >
+            <div className="flex flex-col gap-1">
+              <span className="text-sm font-medium text-foreground">{window.label}</span>
+              <span className="flex items-baseline gap-2">
+                <span className="text-3xl font-semibold text-foreground tabular-nums">
+                  {displayed}%
+                </span>
+                <span className="text-sm text-muted-foreground">
+                  {showUsed ? (
+                    <T context="used usage percentage">used</T>
+                  ) : (
+                    <T context="remaining usage percentage">left</T>
+                  )}
+                </span>
+              </span>
+              {resetsIn ? (
+                <span className="text-xs text-muted-foreground tabular-nums">{resetsIn}</span>
+              ) : null}
+            </div>
+            <div
+              role="img"
+              aria-label={gt("{name}: {remaining}% left", { name: account.label, remaining })}
+              className="relative h-5 min-w-0 overflow-hidden rounded-md bg-muted md:h-8"
+            >
+              <div
+                aria-hidden
+                className="absolute inset-y-0 left-0 rounded-md opacity-35"
+                style={{ width: `${displayed}%`, backgroundColor: color }}
+              />
+            </div>
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
 export function UsageLimitsPooled({
   presentations,
   now,
@@ -853,34 +927,11 @@ export function UsageLimitsPooled({
           ) : null
         }
       </Popover>
-      {quotaSources.map((source) => (
-        <section key={source.key} className="space-y-3 rounded-xl border p-4">
-          <h2 className="text-sm font-medium">{source.label}</h2>
-          {source.quotaAccounts?.map((account) => (
-            <div key={account.id} className="space-y-1">
-              <h3 className="text-sm font-medium">{account.label}</h3>
-              {account.windows.map((window) => {
-                const remaining = remainingPercent(window);
-                const reset = formatResetsIn(window, now, m);
-                return (
-                  <div
-                    key={window.id}
-                    className="flex justify-between gap-3 text-sm text-muted-foreground"
-                  >
-                    <span>{window.label}</span>
-                    <span>
-                      {showUsed
-                        ? gt`${{ used: usageLimitDisplayPercent(remaining, true) }}% used`
-                        : gt`${{ remaining }}% left`}
-                      {reset ? ` · ${reset}` : ""}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          ))}
-        </section>
-      ))}
+      {quotaSources.flatMap((source) =>
+        (source.quotaAccounts ?? []).map((account) => (
+          <HttpQuotaSection key={`${source.key}:${account.id}`} account={account} now={now} />
+        )),
+      )}
       {unplacedLinks.map((link) => (
         <section
           key={`${link.driver}:${link.url}`}
