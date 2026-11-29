@@ -381,6 +381,7 @@ import {
 } from "../files/filePath";
 import { waitForThreadShell, watchShownPage } from "./threadForkNavigation";
 import { resolveUserMessageIntentBadge } from "./userMessageIntentBadge";
+import { SteerSendNowButton } from "./SteerSendNowButton";
 import { fileChipClipboardPath, fileChipMenu, resolveFileChipTarget } from "./fileChipMenu";
 import { mediaLibraryKind } from "../../lib/saveToMediaLibrary";
 import { useFileChipShare } from "./useFileChipShare";
@@ -2773,6 +2774,13 @@ function renderFeedEntry(
                     {intentBadge.label}
                   </Text>
                 </View>
+              ) : null}
+              {intentBadge ? (
+                <SteerSendNowButton
+                  environmentId={props.environmentId}
+                  threadId={props.threadId}
+                  item={message.projectedItem?.item}
+                />
               ) : null}
               {intentBadge ? (
                 <Text

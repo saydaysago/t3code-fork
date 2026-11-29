@@ -966,6 +966,10 @@ export interface ClaudeAgentSdkQuerySession {
   readonly backgroundTasks: (
     toolUseId: string,
   ) => Effect.Effect<boolean, ClaudeAgentSdkQueryRunnerError>;
+  /** Takes back a prompt Claude queued but has not started. False once Claude is reading it. */
+  readonly cancelQueuedMessage?: (
+    uuid: string,
+  ) => Effect.Effect<boolean, ClaudeAgentSdkQueryRunnerError>;
   readonly mcpServerStatus: Effect.Effect<
     ReadonlyArray<ClaudeMcpServerStatus>,
     ClaudeAgentSdkQueryRunnerError
@@ -1216,7 +1220,8 @@ async function sendClaudeControlRequest(
       | "list_permission_rules"
       | "rename_session"
       | "mcp_authenticate"
-      | "mcp_oauth_callback_url";
+      | "mcp_oauth_callback_url"
+      | "cancel_async_message";
     readonly [key: string]: unknown;
   },
 ): Promise<unknown> {
@@ -2388,6 +2393,15 @@ export const layerQueryRunner: Layer.Layer<
               }),
             ),
           ),
+        cancelQueuedMessage: (uuid) =>
+          Effect.tryPromise({
+            try: () =>
+              sendClaudeControlRequest(queryRuntime, {
+                subtype: "cancel_async_message",
+                message_uuid: uuid,
+              }),
+            catch: (cause) => queryRunnerError(cause, "cancelQueuedMessage"),
+          }).pipe(Effect.map((reply) => Predicate.isObject(reply) && reply.cancelled === true)),
         mcpServerStatus: Effect.tryPromise({
           try: () => queryRuntime.mcpServerStatus(),
           catch: (cause) => queryRunnerError(cause, "mcpServerStatus"),
@@ -6163,6 +6177,10 @@ interface ActiveClaudeTurnContext {
       readonly pdfReservation: Effect.Success<ReturnType<typeof reserveClaudePdfBudget>>;
       readonly appContextOffered: ReadonlyMap<string, string> | undefined;
       readonly appContextBefore: ReadonlyMap<string, string> | undefined;
+      // The prompt as offered, kept so Send now can offer the same one again at "now".
+      offered: SDKUserMessage;
+      // Send now is taking this prompt back: Claude's cancelled frame for it is expected.
+      resending: boolean;
     }
   >;
   // Claude may settle a turn with a result that echoes only a steer's uuid.
@@ -11128,7 +11146,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               lifecycle.state === "refused")
               ? context.pendingSteers.get(lifecycle.uuid)
               : undefined;
-          if (dropped === undefined || lifecycle === null) return;
+          if (dropped === undefined || lifecycle === null || dropped.resending) return;
           context.pendingSteers.delete(lifecycle.uuid);
           // The follow-up turn sends the same files and notes again.
           if (
@@ -16566,6 +16584,8 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               pdfReservation,
               appContextOffered,
               appContextBefore,
+              offered: userMessage,
+              resending: false,
             });
             yield* Ref.update(steeredTurns, (current) => {
               const next = new Set(current);
@@ -16597,6 +16617,83 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                       providerTurnId: turnInput.providerTurnId,
                       cause,
                     }),
+              ),
+            ),
+        );
+
+        // Claude reads a steer only between tool calls. Sent again at "now", as Claude Code's
+        // Ctrl+Enter does, Claude moves the work in its way to the background, or cuts the step
+        // short when nothing can move, and reads it. The steer keeps its item; only its uuid changes.
+        const sendSteerNow = Effect.fn("ClaudeAdapterV2.sendSteerNow")(
+          function* (turnInput: {
+            readonly providerThread: OrchestrationV2ProviderThread;
+            readonly providerTurnId: OrchestrationV2ProviderTurn["id"];
+            readonly messageId: MessageId;
+          }) {
+            const existing = yield* Ref.get(queryContext);
+            const currentTurn = yield* Ref.get(activeTurn);
+            const cancelQueuedMessage = existing?.query.cancelQueuedMessage;
+            if (
+              existing === null ||
+              cancelQueuedMessage === undefined ||
+              currentTurn?.providerTurnId !== turnInput.providerTurnId
+            ) {
+              return;
+            }
+            const waiting = [...currentTurn.pendingSteers].find(
+              ([, steer]) =>
+                steer.messageId === turnInput.messageId &&
+                steer.liveQuery === existing &&
+                !steer.resending,
+            );
+            if (waiting === undefined || waiting[1].offered.priority === "now") return;
+            const [uuid, steer] = waiting;
+            const nowUuid = yield* random.uuidV4().pipe(
+              Effect.filterOrFail(isClaudePromptUuid),
+              Effect.mapError(
+                (cause) =>
+                  new ProviderAdapter.ProviderAdapterProtocolError({
+                    driver: CLAUDE_PROVIDER,
+                    detail: "Failed to allocate a Claude prompt uuid.",
+                    payload: cause,
+                  }),
+              ),
+            );
+            // Between the cancel and the offer the prompt exists nowhere but here.
+            yield* Effect.uninterruptible(
+              Effect.gen(function* () {
+                steer.resending = true;
+                const cancelled = yield* cancelQueuedMessage(uuid).pipe(
+                  Effect.onError(() => Effect.sync(() => (steer.resending = false))),
+                );
+                // Claude is already reading it.
+                if (!cancelled) {
+                  steer.resending = false;
+                  return;
+                }
+                const resent: SDKUserMessage = { ...steer.offered, uuid: nowUuid, priority: "now" };
+                // A turn that ended meanwhile settled this steer; Claude still starts the prompt.
+                if (currentTurn.pendingSteers.get(uuid) === steer) {
+                  currentTurn.pendingSteers.delete(uuid);
+                  currentTurn.pendingSteers.set(nowUuid, steer);
+                  currentTurn.steerUuids.add(nowUuid);
+                  steer.offered = resent;
+                }
+                steer.resending = false;
+                yield* existing.query.offer(resent);
+              }),
+            );
+          },
+          (effect, turnInput) =>
+            effect.pipe(
+              Effect.mapError(
+                (cause) =>
+                  new ProviderAdapter.ProviderAdapterSteerRunError({
+                    driver: CLAUDE_PROVIDER,
+                    providerThreadId: turnInput.providerThread.id,
+                    providerTurnId: turnInput.providerTurnId,
+                    cause,
+                  }),
               ),
             ),
         );
@@ -17252,6 +17349,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               ),
             ),
           steerTurn,
+          sendSteerNow,
           mcpApps: {
             listTools: Effect.fn("ClaudeAdapterV2.listMcpTools")(function* ({
               providerThread,
