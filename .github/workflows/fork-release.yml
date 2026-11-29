@@ -273,6 +273,16 @@ jobs:
           fi
           sha256sum "${archives[@]}" > SHA256SUMS
           cat SHA256SUMS
+      - name: Name the Windows updater feed
+        shell: bash
+        run: |
+          # Upstream merges Windows arm64 and x64 into `<channel>.yml`. This
+          # fork builds x64 only, so its manifest becomes the feed as is.
+          set -euo pipefail
+          cd release-assets
+          for manifest in *-win-x64.yml; do
+            mv "$manifest" "${manifest%-win-x64.yml}.yml"
+          done
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
