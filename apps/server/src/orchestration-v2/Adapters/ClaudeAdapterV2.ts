@@ -15928,7 +15928,13 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                   steer.resending = false;
                   return;
                 }
-                const resent: SDKUserMessage = { ...steer.offered, uuid: nowUuid, priority: "now" };
+                // The person pressed Send now; Claude honours "now" only from a human origin.
+                const resent: SDKUserMessage = {
+                  ...steer.offered,
+                  uuid: nowUuid,
+                  priority: "now",
+                  origin: { kind: "human" },
+                };
                 // A turn that ended meanwhile settled this steer; Claude still starts the prompt.
                 if (currentTurn.pendingSteers.get(uuid) === steer) {
                   currentTurn.pendingSteers.delete(uuid);
