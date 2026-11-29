@@ -1102,3 +1102,32 @@ export function collectProviderUsageLimits(
   }
   return { createdAt: DateTime.formatIso(DateTime.makeUnsafe(now)), accounts, notices };
 }
+
+/**
+ * HTTP quota windows for a thread: accounts bound to its provider instance, or whose model
+ * patterns match its model id.
+ */
+export function threadHttpQuotas(
+  providerInstanceId: ProviderInstanceId | null,
+  model: string | null,
+  sources: UsageLimitSourceSnapshots,
+) {
+  const modelId = model?.toLowerCase() ?? null;
+  return sources.flatMap((source) =>
+    source.kind === "http"
+      ? (source.quotaAccounts ?? []).flatMap((account) =>
+          (providerInstanceId !== null && account.providerInstanceId === providerInstanceId) ||
+          (modelId !== null &&
+            (account.modelPatterns ?? []).some((pattern) =>
+              modelId.includes(pattern.toLowerCase()),
+            ))
+            ? account.windows.map((window) => ({
+                key: JSON.stringify([source.id, account.id, window.id]),
+                accountLabel: account.label,
+                window,
+              }))
+            : [],
+        )
+      : [],
+  );
+}
