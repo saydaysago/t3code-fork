@@ -506,6 +506,8 @@ export interface FakeClaudeQueryOptions {
   readonly onRenameSession?: QueryHook<string>;
   readonly onStopTask?: QueryHook<string>;
   readonly onBackgroundTasks?: QueryHook<string, boolean>;
+  /** Answers whether the queued prompt was taken back before Claude read it. */
+  readonly onCancelQueuedMessage?: QueryHook<string, boolean>;
   readonly onForkSession?: ClaudeAdapter.ClaudeAgentSdkQueryRunnerShape["forkSession"];
   readonly hasListeningServer?: ClaudeAdapter.ClaudeAgentSdkQuerySession["hasListeningServer"];
   readonly mcp?: Partial<
@@ -925,6 +927,8 @@ export const makeFakeClaudeQueryRunner = Effect.fn("ClaudeQueryFake.make")(funct
           ),
         backgroundTasks: (toolUseId) =>
           options.onBackgroundTasks?.(toolUseId, controller, processIndex) ?? Effect.succeed(false),
+        cancelQueuedMessage: (uuid) =>
+          options.onCancelQueuedMessage?.(uuid, controller, processIndex) ?? Effect.succeed(false),
         stopTask: (taskId) =>
           Effect.sync(() => {
             stoppedTaskIds.push(taskId);
