@@ -1356,11 +1356,11 @@ function SteerSendNowButton({
       const error = squashAtomCommandFailure(result);
       toastManager.add({
         type: "error",
-        title: gt("Could not send steer now"),
+        title: gt`Could not send steer now`,
         description:
           error instanceof Error
             ? (thrownErrorMessage(error, m) ?? error.message)
-            : gt("An error occurred."),
+            : gt`An error occurred.`,
       });
     }
   };
@@ -1369,9 +1369,7 @@ function SteerSendNowButton({
       render={
         <Button size="xs" variant="ghost-muted" disabled={busy} onClick={() => void onClick()} />
       }
-      label={gt(
-        "Send this steer now. Claude moves running commands and subagents to the background and reads it at once.",
-      )}
+      label={gt`Send this steer now. Claude moves running commands and subagents to the background and reads it at once.`}
     >
       <ArrowUpIcon />
       <T>Send now</T>
