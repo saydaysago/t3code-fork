@@ -52,7 +52,7 @@ export function SteerSendNowButton(props: {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={gt("Send this steer now")}
+      accessibilityLabel={gt`Send this steer now`}
       disabled={busy}
       onPress={() => void onPress()}
       className="active:opacity-70 disabled:opacity-40"
