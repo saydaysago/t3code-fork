@@ -733,7 +733,7 @@ function HttpQuotaSection({
             </div>
             <div
               role="img"
-              aria-label={gt("{name}: {remaining}% left", { name: account.label, remaining })}
+              aria-label={gt`${{ name: account.label }}: ${{ remaining }}% left`}
               className="relative h-5 min-w-0 overflow-hidden rounded-md bg-muted md:h-8"
             >
               <div

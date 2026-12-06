@@ -65,16 +65,13 @@ export function useThreadUsageMenu(input: ThreadUsageMenuInput | null): AppBarMe
         icon: "text.alignleft",
         title:
           context.usedPercentage !== null
-            ? m(msg("Context: {percent}% used"), {
-                percent: Math.round(context.usedPercentage),
-              })
-            : m(msg("Context: {tokens} tokens"), { tokens: formatTokens(context.usedTokens ?? 0) }),
+            ? m(msg`Context: ${{ percent: Math.round(context.usedPercentage) }}% used`)
+            : m(msg`Context: ${{ tokens: formatTokens(context.usedTokens ?? 0) }} tokens`),
         ...(context.maxTokens != null
           ? {
-              subtitle: m(msg("{used} of {max} tokens"), {
-                used: formatTokens(context.usedTokens ?? 0),
-                max: formatTokens(context.maxTokens),
-              }),
+              subtitle: m(
+                msg`${{ used: formatTokens(context.usedTokens ?? 0) }} of ${{ max: formatTokens(context.maxTokens) }} tokens`,
+              ),
             }
           : {}),
         onPress: openUsage,
@@ -92,15 +89,12 @@ export function useThreadUsageMenu(input: ThreadUsageMenuInput | null): AppBarMe
     return {
       id: key,
       icon: "gauge.with.dots.needle.33percent",
-      title: m(msg("{label}: {percent}% left"), {
-        label,
-        percent: remainingPercent(window as ServerProviderUsageWindow),
-      }),
+      title: m(
+        msg`${{ label }}: ${{ percent: remainingPercent(window as ServerProviderUsageWindow) }}% left`,
+      ),
       ...(resetsAt !== null && resetsAt > now
         ? {
-            subtitle: m(msg("Resets in {duration}"), {
-              duration: formatDuration(resetsAt - now, m),
-            }),
+            subtitle: m(msg`Resets in ${{ duration: formatDuration(resetsAt - now, m) }}`),
           }
         : {}),
       onPress: openUsage,
@@ -131,7 +125,7 @@ export function useThreadUsageMenu(input: ThreadUsageMenuInput | null): AppBarMe
     });
   }
   return {
-    title: m(msg("Usage", { $context: "thread header menu, context and limits" })),
+    title: m(msg({ context: "thread header menu, context and limits" })`Usage`),
     icon: "gauge.with.dots.needle.33percent",
     separateBackground: false,
     items: [
