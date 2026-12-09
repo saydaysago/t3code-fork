@@ -262,6 +262,7 @@ import {
 } from "./ComposerAttachmentStrip";
 import { CollapsedComposerStopAction, ComposerPrimaryActions } from "./ComposerPrimaryActions";
 import { ComposerFooterPrimaryActions } from "./ComposerFooterControls";
+import { ScheduleSendDialog, type ScheduleSendRequest } from "./ScheduleSendDialog";
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
 import { resolveComposerMenuActiveItemId } from "./composerMenuHighlight";
 import { buildPullRequestReferenceContext } from "../pullRequest/pullRequestDetail.logic";
@@ -1698,6 +1699,56 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     return stored ? { src: stored.previewUrl, file: stored.file } : null;
   };
   const saveComposerImageEditStable = useStableCallback(saveComposerImageEdit);
+
+  // Fork: "Send at…" schedules the text draft into this thread as a one-time task.
+  const [scheduleSendRequest, setScheduleSendRequest] = useState<ScheduleSendRequest | null>(null);
+  const clearComposerContentForScheduleSend = useComposerDraftStore(
+    (store) => store.clearComposerContent,
+  );
+  const openScheduleSend = () => {
+    if (!activeThread || routeKind !== "server") {
+      toastManager.add({
+        type: "info",
+        title: gt`Send the first message now`,
+        description: gt`Scheduling works in a thread that has started. Later messages can be scheduled.`,
+      });
+      return;
+    }
+    if (
+      composerImages.length > 0 ||
+      composerFiles.length > 0 ||
+      composerTerminalContexts.length > 0 ||
+      composerPreviewAnnotations.length > 0 ||
+      composerReviewComments.length > 0
+    ) {
+      toastManager.add({
+        type: "info",
+        title: gt`Scheduled messages are text only`,
+        description: gt`Remove the attachments and context chips, then schedule again.`,
+      });
+      return;
+    }
+    const text = promptRef.current.trim();
+    if (!text) return;
+    setScheduleSendRequest({
+      thread: {
+        environmentId: activeThread.environmentId,
+        id: activeThread.id,
+        projectId: activeThread.projectId,
+        modelSelection: activeThread.modelSelection,
+        runtimeMode: activeThread.runtimeMode,
+        interactionMode: activeThread.interactionMode,
+      },
+      prompt: text,
+    });
+  };
+  const openScheduleSendStable = useStableCallback(openScheduleSend);
+  const handleScheduledSend = (request: ScheduleSendRequest) => {
+    // Leave the draft alone if it changed while the dialog was open.
+    if (promptRef.current.trim() === request.prompt) {
+      clearComposerContentForScheduleSend(composerDraftTarget);
+    }
+  };
   const buildContextClipboardFragmentStable = useStableCallback(buildContextClipboardFragment);
   const {
     loadThreadTranscript,
@@ -2481,6 +2532,18 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         if (applied) {
           setComposerHighlightedItemId(null);
           setIsComposerModelPickerOpen(true);
+        }
+        return;
+      }
+      if (item.command === "schedule") {
+        const applied = applyPromptReplacement(trigger.rangeStart, trigger.rangeEnd, "", {
+          expectedText: snapshot.value.slice(trigger.rangeStart, trigger.rangeEnd),
+          focusEditorAfterReplace: false,
+        });
+        if (applied) {
+          setComposerHighlightedItemId(null);
+          // The replacement updates promptRef on the next frame.
+          window.requestAnimationFrame(() => openScheduleSendStable());
         }
         return;
       }
@@ -4738,6 +4801,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   composerSendHeld && "opacity-65",
                 )}
               >
+                <ScheduleSendDialog
+                  request={scheduleSendRequest}
+                  onClose={() => setScheduleSendRequest(null)}
+                  onScheduled={handleScheduledSend}
+                />
                 {previewFile ? (
                   <ComposerFilePreviewDialog
                     file={previewFile}
@@ -4942,6 +5010,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     preserveComposerFocusOnPointerDown={isMobileViewport}
                     isEditingQueuedMessage={isEditingQueuedMessage}
                     onSubmitMessage={handleSubmitMessageStable}
+                    onScheduleSend={openScheduleSendStable}
                     onResume={onResume}
                     onPreviousPendingQuestion={onPreviousActivePendingUserInputQuestion}
                     onInterrupt={handleInterruptPrimaryActionStable}

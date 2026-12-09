@@ -65,6 +65,8 @@ interface ComposerPrimaryActionsProps {
   preserveComposerFocusOnPointerDown?: boolean;
   isEditingQueuedMessage?: boolean;
   onSubmitMessage?: MouseEventHandler<HTMLButtonElement>;
+  /** Fork: right-clicking Send opens "Send at…" for the draft. */
+  onScheduleSend?: () => void;
   onResume?: () => void;
   onPreviousPendingQuestion: () => void;
   onInterrupt: () => void;
@@ -271,6 +273,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   preserveComposerFocusOnPointerDown = false,
   isEditingQueuedMessage = false,
   onSubmitMessage,
+  onScheduleSend,
   onResume,
   onPreviousPendingQuestion,
   onInterrupt,
@@ -442,13 +445,23 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
       : alternateShortcutLabel
         ? gt`Click to queue, ${{ modifier }}-click or ${{ shortcut: alternateShortcutLabel }} to steer`
         : gt`Click to queue, ${{ modifier }}-click to steer`;
-  const submitTooltip =
+  const baseSubmitTooltip =
     submitStatus ??
     (compactsBeforeSend
       ? gt`Summarize ${{ tokens: compactTokens }} tokens of history, then send`
       : isRunning && !isEditingQueuedMessage && canSteer
         ? dispatchTooltip
         : submitLabel);
+  const offersScheduleSend =
+    onScheduleSend !== undefined && submitStatus === null && !showResume && !isEditingQueuedMessage;
+  const submitTooltip = offersScheduleSend ? (
+    <>
+      <div>{baseSubmitTooltip}</div>
+      <div className="text-muted-foreground">{gt`Right-click to send later`}</div>
+    </>
+  ) : (
+    baseSubmitTooltip
+  );
 
   const isBusyOrHeld = isSendBusy || isSendHeld;
   const sendButton = (
@@ -469,6 +482,14 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
         if (showResume) onResume?.();
         else onSubmitMessage?.(event);
       }}
+      onContextMenu={
+        onScheduleSend && !showResume && !isEditingQueuedMessage && hasSendableContent
+          ? (event) => {
+              event.preventDefault();
+              onScheduleSend();
+            }
+          : undefined
+      }
       disabled={
         isBusyOrHeld ||
         isSendDisabled ||

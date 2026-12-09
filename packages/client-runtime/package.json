@@ -173,6 +173,10 @@
       "types": "./src/scheduledTaskTimeZone.ts",
       "default": "./src/scheduledTaskTimeZone.ts"
     },
+    "./schedule-send": {
+      "types": "./src/scheduleSend.ts",
+      "default": "./src/scheduleSend.ts"
+    },
     "./scheduled-task-worktree": {
       "types": "./src/scheduledTaskWorktree.ts",
       "default": "./src/scheduledTaskWorktree.ts"
