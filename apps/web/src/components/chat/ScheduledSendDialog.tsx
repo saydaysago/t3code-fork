@@ -7,6 +7,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, Var } from "gt-react";
 import { FileIcon, ImageIcon } from "lucide-react";
 import { useState } from "react";
@@ -79,6 +80,7 @@ function ScheduledSendDialogBody({
     label: "scheduled send delete",
   });
   const { copyToClipboard, isCopied } = useCopyToClipboard();
+  const navigate = useNavigate();
   const runAt = new Date(task.nextRunAt);
   const fullFormat = new Intl.DateTimeFormat(locale, {
     weekday: "long",
@@ -262,6 +264,20 @@ function ScheduledSendDialogBody({
               onClick={() => setRescheduling(true)}
             >
               <T>Change time</T>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => {
+                onClose();
+                void navigate({
+                  to: "/settings/scheduled-tasks",
+                  search: { environmentId, taskId: task.id },
+                });
+              }}
+            >
+              <T context="verb, edit the scheduled message">Edit</T>
             </Button>
             <Button type="button" disabled={busy} onClick={() => void sendNow()}>
               <T>Send now</T>

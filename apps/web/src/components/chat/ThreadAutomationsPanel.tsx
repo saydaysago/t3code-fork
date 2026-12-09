@@ -4,7 +4,7 @@ import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages, Var } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
-import { CalendarClockIcon, PencilIcon, PlayIcon, Settings2Icon } from "lucide-react";
+import { CalendarClockIcon, PencilIcon, PlayIcon, Settings2Icon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import {
   AuthOrchestrationOperateScope,
@@ -27,6 +27,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 
+import { requestConfirmDialog } from "../../confirmDialog";
 import { readEnvironmentScope } from "../../state/session";
 import { Switch } from "../ui/switch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
@@ -90,6 +91,9 @@ export function ThreadAutomationsPanel(props: {
   const runTaskNow = useAtomCommand(serverEnvironment.runScheduledTaskNow, {
     label: "thread automation run now",
   });
+  const deleteTask = useAtomCommand(serverEnvironment.deleteScheduledTask, {
+    label: "thread automation delete",
+  });
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const navigate = useNavigate();
   const gt = useGT();
@@ -143,6 +147,28 @@ export function ThreadAutomationsPanel(props: {
     setBusyTaskId(null);
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       reportFailure(gt`Could not run automation`, squashAtomCommandFailure(result));
+    }
+  };
+
+  /** Fork: delete from the thread, without a trip to the settings page. */
+  const remove = async (task: ScheduledTask) => {
+    if (
+      busyTaskId !== null ||
+      !readEnvironmentScope(props.environmentId, AuthOrchestrationOperateScope)
+    )
+      return;
+    const message = `${gt`Delete "${{ title: task.title }}"?`}\n${gt`This cannot be undone.`}`;
+    const confirmed =
+      (await requestConfirmDialog(message, { variant: "destructive" })) ?? window.confirm(message);
+    if (!confirmed) return;
+    setBusyTaskId(task.id);
+    const result = await deleteTask({
+      environmentId: props.environmentId,
+      input: { id: task.id },
+    });
+    setBusyTaskId(null);
+    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+      reportFailure(gt`Could not delete automation`, squashAtomCommandFailure(result));
     }
   };
 
@@ -235,6 +261,25 @@ export function ThreadAutomationsPanel(props: {
               label={
                 <>
                   <T>Edit automation</T>
+                </>
+              }
+            />
+            <SharedTooltipTrigger
+              render={
+                <ThreadDetailsControl
+                  size="icon-xs"
+                  variant="ghost"
+                  part="icon"
+                  aria-label={gt`Delete ${{ title: task.title }}`}
+                  disabled={!canOperate || busyTaskId !== null}
+                  onClick={() => void remove(task)}
+                >
+                  <Trash2Icon className="size-3.5" />
+                </ThreadDetailsControl>
+              }
+              label={
+                <>
+                  <T>Delete automation</T>
                 </>
               }
             />
