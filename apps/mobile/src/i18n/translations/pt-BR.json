@@ -12992,6 +12992,7 @@
   "f23bdd9e60895d3b": ["Abrir subagente ", ["label"]],
   "c3ae82e703d6e80b": "Nada em execução em segundo plano.",
   "67fcf7c0cfe9aba4": "Limites de uso indisponíveis",
+  "d62e570566d786ac": "Scheduled messages are text only. Remove the attachments and context, then try again.",
   "a4e5eb542d6e1711": "Anexando texto colado",
   "84f52e0e6608a31c": ["O próximo envio mantém todos os ", ["tokens"], " tokens do histórico"],
   "1c9e3260a1638d53": ["O próximo envio compacta ", ["tokens"], " tokens do histórico primeiro"],
@@ -13396,6 +13397,7 @@
   "c28d4acb59f3bc45": "mensagens na fila para envio",
   "c222cb94d9e147e5": "regenerando título",
   "2dc9aa6d357cd5bd": "Remover mensagem da fila",
+  "644ae131ed6a626d": "Send this message later",
   "8354df41546ca2a0": [
     [
       "term",
@@ -13418,6 +13420,22 @@
       }
     ]
   ],
+  "6dba8348e45e074d": "In 1 hour",
+  "d4b54aa5a7449f05": "In 3 hours",
+  "4149999d85f212fd": "Tonight, 11 PM",
+  "5e962dec20edfa00": "4 AM",
+  "d68aad74fcf5aacf": "Tomorrow, 9 AM",
+  "c03dd207eb5b31a0": "Can't schedule here",
+  "584fb5153cfab7ec": "Scheduling works in a thread that has started, on an environment that supports one-time tasks.",
+  "f4a7493686901f97": "Can't schedule this message",
+  "03d69e04b978decb": "Pick a time in the future",
+  "c326a696a86d2599": "Could not schedule the message",
+  "d24ae3f181e09118": "Message scheduled",
+  "62415479f3b01df5": ["Sends ", ["time"], "."],
+  "edbd93edc83d5de6": "Send at…",
+  "cc4b6d8e0b0f80ea": "Pick a time…",
+  "5f27786ebdf604be": "That time has passed",
+  "5e275c74d3188dab": "Pick another time.",
   "32c3bb9d66ef5793": ["Context: ", ["percent"], "% used"],
   "eb5ca72d28227ffe": ["Context: ", ["tokens"], " tokens"],
   "e284d76bb8a2f715": [["used"], " of ", ["max"], " tokens"],
