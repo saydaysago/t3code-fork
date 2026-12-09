@@ -297,6 +297,13 @@ export function useComposerMenuItems({
           label: "/wrapped",
           description: messages(WRAPPED_COMMAND_DESCRIPTION),
         },
+        {
+          id: "slash:schedule",
+          type: "slash-command",
+          command: "schedule",
+          label: "/schedule",
+          description: gt`Send this message later, at a time you pick`,
+        },
         ...(secretAvailable
           ? ([
               {
