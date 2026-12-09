@@ -131,6 +131,7 @@ import {
   useThreadListSelection,
   type BulkThreadListHandlers,
 } from "../threads/ThreadListSelectionBar";
+import { ThreadListV2ScheduledSendRow } from "../threads/scheduled-send-row";
 
 interface HomeScreenProps {
   /** Whether this list is the one on screen; see `useHomeRouteVisible`. */
@@ -622,6 +623,15 @@ export function HomeScreen(props: HomeScreenProps) {
     if (item.type === "v2-shelf-spacer") {
       return <ThreadListV2ShelfSpacer store={shelfAnchor.store} />;
     }
+    if (item.type === "v2-scheduled-send") {
+      return (
+        <ThreadListV2ScheduledSendRow
+          send={item.send}
+          pane={sidebarSurface ? "sidebar" : "screen"}
+          showTrailingDivider={item.showTrailingDivider}
+        />
+      );
+    }
     if (item.type === "v2-pending") {
       const pendingScopeKey = scopedProjectKey(
         item.pendingTask.environmentId,
@@ -723,6 +733,7 @@ export function HomeScreen(props: HomeScreenProps) {
         thread={thread}
         variant={item.item.variant}
         hasQueuedMessages={item.hasQueuedMessages}
+        scheduledSendAt={item.scheduledSendAt}
         snoozed={item.item.snoozed}
         pinned={item.item.pinned}
         wokeAt={item.item.wokeAt}

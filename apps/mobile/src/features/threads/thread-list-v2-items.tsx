@@ -108,6 +108,7 @@ import {
   type ThreadListV2Status,
 } from "./threadListV2";
 import { QueuedMessageIcon } from "./queued-message-icon";
+import { ScheduledSendBadge } from "./scheduled-send-row";
 import { shouldFadeThreadRow } from "./thread-row-emphasis";
 import { ThreadSearchMatchExcerpt } from "./thread-search-match";
 import {
@@ -1070,6 +1071,8 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   readonly thread: EnvironmentThreadShell;
   readonly variant: ThreadListV2Variant;
   readonly hasQueuedMessages?: boolean;
+  /** Fork: when this thread's next scheduled message sends. */
+  readonly scheduledSendAt?: string | null;
   readonly snoozed?: boolean;
   readonly pinned?: boolean;
   readonly wokeAt: string | null;
@@ -1871,7 +1874,10 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   };
   const showsError =
     (rawStatus === "failed" || rawStatus === "limited") && Boolean(thread.runtime?.lastError);
-  const hasTopTrailing = Boolean(props.hasQueuedMessages || pinnedRow || hostPressure);
+  const scheduledSendAt = props.scheduledSendAt ?? null;
+  const hasTopTrailing = Boolean(
+    props.hasQueuedMessages || scheduledSendAt || pinnedRow || hostPressure,
+  );
   const statusNode = pendingSync ? (
     <Text className={cn("text-xs", rowItemContent.tone.time)}>{pendingLabel}</Text>
   ) : showsWoke ? (
@@ -1916,6 +1922,9 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
         hasTopTrailing ? (
           <>
             {props.hasQueuedMessages ? <QueuedMessageIcon selected={selected} /> : null}
+            {scheduledSendAt ? (
+              <ScheduledSendBadge at={scheduledSendAt} selected={selected} />
+            ) : null}
             {pinnedRow ? (
               <SymbolView
                 name="pin"
@@ -2204,6 +2213,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
             ? threadRowItemNode({ id: "issues", form: null, key: "issues" }, rowItemContent)
             : null}
           {props.hasQueuedMessages ? <QueuedMessageIcon selected={selected} /> : null}
+          {scheduledSendAt ? <ScheduledSendBadge at={scheduledSendAt} selected={selected} /> : null}
           {inFolder && statusNode ? (
             fadeCard ? (
               <View className="opacity-55">{statusNode}</View>
