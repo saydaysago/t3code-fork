@@ -1,5 +1,6 @@
 // @effect-diagnostics globalDate:off -- "Send at…" works in the device's local calendar, like the native date pickers.
 import type {
+  ChatAttachment,
   EnvironmentId,
   ModelSelection,
   OrchestrationV2CreationSource,
@@ -7,6 +8,7 @@ import type {
   ProjectId,
   ProviderInteractionMode,
   RuntimeMode,
+  ScheduledTask,
   ScheduledTaskUpsertInput,
   ThreadId,
 } from "@t3tools/contracts";
@@ -115,6 +117,8 @@ export function buildScheduleSendInput(input: {
   readonly prompt: string;
   readonly at: Date;
   readonly creationSource: OrchestrationV2CreationSource;
+  /** Uploaded files to send with the message; the server keeps its own copies. */
+  readonly attachments?: ReadonlyArray<ChatAttachment>;
 }): ScheduledTaskUpsertInput {
   const prompt = input.prompt.trim();
   const isNewThread = input.thread.id === null;
@@ -133,5 +137,38 @@ export function buildScheduleSendInput(input: {
     runtimeMode: input.thread.runtimeMode,
     interactionMode: input.thread.interactionMode,
     creationSource: input.creationSource,
+    // Left out when empty, so servers without attachment support accept the save.
+    ...(input.attachments !== undefined && input.attachments.length > 0
+      ? { attachments: input.attachments }
+      : {}),
+  };
+}
+
+/**
+ * A one-time task still waiting to send: what the sidebar shows as a scheduled send.
+ * Recurring automations are left out; they are not a message the user is holding.
+ */
+export function isPendingScheduledSend(
+  task: Pick<ScheduledTask, "enabled" | "schedule" | "nextRunAt">,
+): boolean {
+  return task.enabled && task.schedule.type === "once" && task.nextRunAt !== null;
+}
+
+/** The save that moves a scheduled send to `at`, keeping everything else, files included. */
+export function rescheduleSendInput(task: ScheduledTask, at: Date): ScheduledTaskUpsertInput {
+  return {
+    id: task.id,
+    requireExisting: true,
+    title: task.title,
+    prompt: task.prompt,
+    enabled: true,
+    schedule: { type: "once", runAt: at.toISOString() },
+    projectId: task.projectId,
+    threadId: task.threadId,
+    ...(task.threadMode === undefined ? {} : { threadMode: task.threadMode }),
+    workspaceStrategy: task.workspaceStrategy,
+    modelSelection: task.modelSelection,
+    runtimeMode: task.runtimeMode,
+    interactionMode: task.interactionMode,
   };
 }
