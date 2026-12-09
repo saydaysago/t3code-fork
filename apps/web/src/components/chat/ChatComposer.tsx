@@ -162,6 +162,7 @@ import { prepareImageForAttachment } from "../../lib/imageCompression";
 import {
   releaseAttachmentUpload,
   releaseDraftAttachment,
+  releaseDraftAttachments,
   startAttachmentUpload,
   useAttachmentUploadStore,
 } from "../../lib/attachmentUploadQueue";
@@ -1602,28 +1603,37 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   };
   const saveComposerImageEditStable = useStableCallback(saveComposerImageEdit);
 
-  // Fork: "Send at…" schedules the text draft as a one-time task (continues an existing thread, or starts a new one from a draft).
+  // Fork: "Send at…" schedules the draft, files included, as a one-time task (continues an existing thread, or starts a new one from a draft).
   const [scheduleSendRequest, setScheduleSendRequest] = useState<ScheduleSendRequest | null>(null);
   const clearComposerContentForScheduleSend = useComposerDraftStore(
     (store) => store.clearComposerContent,
   );
   const openScheduleSend = () => {
+    // Context chips capture live state when sent, so a later send cannot carry them.
     if (
-      composerImages.length > 0 ||
-      composerFiles.length > 0 ||
       composerTerminalContexts.length > 0 ||
       composerPreviewAnnotations.length > 0 ||
       composerReviewComments.length > 0
     ) {
       toastManager.add({
         type: "info",
-        title: gt`Scheduled messages are text only`,
-        description: gt`Remove the attachments and context chips, then schedule again.`,
+        title: gt`Context chips can't be scheduled`,
+        description: gt`Remove the terminal, preview and review chips, then schedule again. Images and files are fine.`,
       });
       return;
     }
     const text = promptRef.current.trim();
-    if (!text) return;
+    if (!text) {
+      if (composerImages.length > 0 || composerFiles.length > 0) {
+        toastManager.add({
+          type: "info",
+          title: gt`Add a message`,
+          description: gt`A scheduled message needs some text to go with its files.`,
+        });
+      }
+      return;
+    }
+    const attachments = [...composerImages, ...composerFiles];
     if (routeKind === "server" && activeThread) {
       setScheduleSendRequest({
         thread: {
@@ -1635,6 +1645,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           interactionMode: activeThread.interactionMode,
         },
         prompt: text,
+        attachments,
+        draftTarget: composerDraftTarget,
       });
       return;
     }
@@ -1665,14 +1677,27 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         workspaceStrategy: props.draftScheduleWorkspaceStrategy ?? { type: "root" },
       },
       prompt: text,
+      attachments,
+      draftTarget: composerDraftTarget,
     });
   };
   const openScheduleSendStable = useStableCallback(openScheduleSend);
   const handleScheduledSend = (request: ScheduleSendRequest) => {
     // Leave the draft alone if it changed while the dialog was open.
-    if (promptRef.current.trim() === request.prompt) {
-      clearComposerContentForScheduleSend(composerDraftTarget);
+    const attachmentIds = (list: ReadonlyArray<{ readonly id: string }>) =>
+      list
+        .map((attachment) => attachment.id)
+        .toSorted()
+        .join(",");
+    if (
+      promptRef.current.trim() !== request.prompt ||
+      attachmentIds([...composerImages, ...composerFiles]) !== attachmentIds(request.attachments)
+    ) {
+      return;
     }
+    // The server kept its own copies, so the draft's uploads can go.
+    releaseDraftAttachments(request.attachments);
+    clearComposerContentForScheduleSend(request.draftTarget);
   };
   const buildContextClipboardFragmentStable = useStableCallback(buildContextClipboardFragment);
   const {
