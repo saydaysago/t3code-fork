@@ -12,15 +12,17 @@ import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { mSource, msg, part as gtPart, plural } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";
+import type { ScheduledSend } from "../../state/scheduled-sends";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 
-export type ThreadListRowItem = SharedThreadListRowItem<PendingNewTask>;
+export type ThreadListRowItem = SharedThreadListRowItem<PendingNewTask, ScheduledSend>;
 
 export function isThreadListRowItem(value: { readonly type: string }): value is ThreadListRowItem {
   return (
     value.type === "list-thread" ||
     value.type === "list-group" ||
     value.type === "list-pending" ||
+    value.type === "list-scheduled-send" ||
     value.type === "list-project-folder" ||
     value.type === "list-project-folder-more" ||
     value.type === "list-working-shelf" ||

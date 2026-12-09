@@ -124,6 +124,7 @@ import { RecentSearchList } from "../home/RecentSearchList";
 import { useRememberThreadSearch } from "../home/useThreadSearchHistory";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { useThreadListSelection } from "./ThreadListSelectionBar";
+import { ThreadListScheduledSendRow } from "./scheduled-send-row";
 
 type SidebarListItem =
   | ThreadListRowItem
@@ -589,6 +590,8 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     switch (item.type) {
       case "list-shelf-spacer":
         return <ThreadListShelfSpacer store={shelfAnchor.store} />;
+      case "list-scheduled-send":
+        return <ThreadListScheduledSendRow send={item.send} pane="sidebar" />;
       case "list-pending": {
         const pendingScopeKey = scopedProjectKey(
           item.pendingTask.environmentId,
@@ -658,6 +661,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             canGroupThreads={rowPermissions.canGroupThreads}
             threadGroups={listedThreadGroups}
             hasQueuedMessages={item.hasQueuedMessages}
+            scheduledSendAt={item.scheduledSendAt}
             snoozed={item.item.snoozed}
             pinned={item.item.pinned}
             wokeAt={item.item.wokeAt}

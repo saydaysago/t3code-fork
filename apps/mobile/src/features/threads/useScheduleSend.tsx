@@ -11,11 +11,16 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import type { MenuAction } from "@react-native-menu/menu";
+import type { ChatAttachment, ChatFileAttachment, ChatImageAttachment } from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
 import { msg, useGT, useLocale, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { Platform } from "react-native";
 
 import * as Dialog from "../../components/ui/Dialog";
+import { prepareTurnAttachments } from "../../lib/attachmentUpload";
+import type { DraftComposerAttachment } from "../../lib/composerImages";
+import { uploadComposerAttachmentShared } from "../../state/composer-attachment-uploads";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 
@@ -34,6 +39,7 @@ const QUICK_PICK_LABEL = {
 type PickerState = {
   readonly phase: "date" | "time";
   readonly prompt: string;
+  readonly attachments: ReadonlyArray<DraftComposerAttachment>;
   readonly value: Date;
   readonly openedAt: Date;
 } | null;
@@ -54,11 +60,15 @@ const QUICK_PICK_ORDER: ReadonlyArray<ScheduleSendQuickPickId> = [
 export function useScheduleSend(input: {
   readonly thread: ScheduleSendThread;
   readonly available: boolean;
-  /** Why the current draft cannot be scheduled, such as attachments; null when it can. */
+  /** Why the current draft cannot be scheduled, such as context chips; null when it can. */
   readonly blockedReason: string | null;
   readonly readPrompt: () => string;
-  /** Clears the draft once its schedule saved, if the draft still holds `prompt`. */
-  readonly onScheduled: (prompt: string) => void;
+  readonly readAttachments: () => ReadonlyArray<DraftComposerAttachment>;
+  /** Clears the draft once its schedule saved, if the draft still holds this prompt and files. */
+  readonly onScheduled: (
+    prompt: string,
+    attachments: ReadonlyArray<DraftComposerAttachment>,
+  ) => void;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -69,11 +79,45 @@ export function useScheduleSend(input: {
     label: "schedule send",
     reportFailure: false,
   });
+  const deleteTask = useAtomCommand(serverEnvironment.deleteScheduledTask, {
+    label: "schedule send rollback",
+    reportFailure: false,
+  });
   const timeFormat = new Intl.DateTimeFormat(locale, {
     weekday: "short",
     hour: "numeric",
     minute: "2-digit",
   });
+
+  /** Uploads the draft's files, the way a send does; null when they could not be uploaded. */
+  const uploadAttachments = async (
+    attachments: ReadonlyArray<DraftComposerAttachment>,
+  ): Promise<ReadonlyArray<ChatAttachment> | null> => {
+    if (attachments.length === 0) return [];
+    const environmentId = input.thread.environmentId;
+    const prepared = await Effect.runPromise(
+      prepareTurnAttachments({
+        environmentId,
+        attachments,
+        supportsImageUploads: true,
+        uploadAttachment: (attachment) => uploadComposerAttachmentShared(environmentId, attachment),
+      }).pipe(Effect.result),
+    );
+    if (prepared._tag === "Failure") {
+      Dialog.alert(gt`Could not upload the attachments`, prepared.failure.message);
+      return null;
+    }
+    if (prepared.success.status !== "ready") return null;
+    // Scheduled messages keep server copies, so every file must be an uploaded reference.
+    const uploaded = prepared.success.attachments.filter(
+      (attachment): attachment is ChatImageAttachment | ChatFileAttachment => "id" in attachment,
+    );
+    if (uploaded.length !== attachments.length) {
+      Dialog.alert(gt`Could not upload the attachments`, gt`Attach them again, then try again.`);
+      return null;
+    }
+    return uploaded;
+  };
 
   const canStart = (prompt: string) => {
     if (!input.available) {
@@ -90,30 +134,57 @@ export function useScheduleSend(input: {
     return prompt.trim().length > 0;
   };
 
-  const schedule = async (prompt: string, at: Date) => {
+  const saveSchedule = async (
+    prompt: string,
+    draftAttachments: ReadonlyArray<DraftComposerAttachment>,
+    at: Date,
+  ): Promise<boolean> => {
+    const attachments = await uploadAttachments(draftAttachments);
+    if (attachments === null) return false;
+    const environmentId = input.thread.environmentId;
+    const result = await upsert({
+      environmentId,
+      input: buildScheduleSendInput({
+        thread: input.thread,
+        prompt,
+        at,
+        creationSource: "mobile",
+        attachments,
+      }),
+    });
+    if (result._tag === "Failure") {
+      if (!isAtomCommandInterrupted(result)) {
+        Dialog.alert(gt`Could not schedule the message`, String(squashAtomCommandFailure(result)));
+      }
+      return false;
+    }
+    // An older server drops the files without saying so; don't send the text alone.
+    if (attachments.length > 0 && (result.value.task.attachments?.length ?? 0) === 0) {
+      await deleteTask({ environmentId, input: { id: result.value.task.id } });
+      Dialog.alert(
+        gt`Could not schedule the attachments`,
+        gt`Update T3 Code on the server to schedule images and files.`,
+      );
+      return false;
+    }
+    return true;
+  };
+
+  const schedule = async (
+    prompt: string,
+    attachments: ReadonlyArray<DraftComposerAttachment>,
+    at: Date,
+  ) => {
     if (pending) return;
     if (!isScheduleSendTimeValid(at, new Date())) {
       Dialog.alert(gt`Pick a time in the future`);
       return;
     }
     setPending(true);
-    const result = await upsert({
-      environmentId: input.thread.environmentId,
-      input: buildScheduleSendInput({
-        thread: input.thread,
-        prompt,
-        at,
-        creationSource: "mobile",
-      }),
-    });
+    const saved = await saveSchedule(prompt, attachments, at);
     setPending(false);
-    if (result._tag === "Failure") {
-      if (!isAtomCommandInterrupted(result)) {
-        Dialog.alert(gt`Could not schedule the message`, String(squashAtomCommandFailure(result)));
-      }
-      return;
-    }
-    input.onScheduled(prompt.trim());
+    if (!saved) return;
+    input.onScheduled(prompt.trim(), attachments);
     Dialog.alert(gt`Message scheduled`, gt`Sends ${{ time: timeFormat.format(at) }}.`);
   };
 
@@ -122,7 +193,13 @@ export function useScheduleSend(input: {
     if (!canStart(prompt)) return;
     const now = new Date();
     const initial = scheduleSendQuickPicks(now).find((pick) => pick.id === "next_4am")?.at ?? now;
-    setPicker({ phase: "date", prompt: prompt.trim(), value: initial, openedAt: now });
+    setPicker({
+      phase: "date",
+      prompt: prompt.trim(),
+      attachments: input.readAttachments(),
+      value: initial,
+      openedAt: now,
+    });
   };
 
   const menuAction: MenuAction = {
@@ -150,7 +227,7 @@ export function useScheduleSend(input: {
     const pick = scheduleSendQuickPicks(new Date()).find(
       (entry) => `${SCHEDULE_SEND_ACTION_PREFIX}${entry.id}` === id,
     );
-    if (pick) void schedule(prompt, pick.at);
+    if (pick) void schedule(prompt, input.readAttachments(), pick.at);
     else Dialog.alert(gt`That time has passed`, gt`Pick another time.`);
     return true;
   };
@@ -174,7 +251,7 @@ export function useScheduleSend(input: {
           const at = new Date(picker.value);
           at.setHours(selected.getHours(), selected.getMinutes(), 0, 0);
           setPicker(null);
-          void schedule(picker.prompt, at);
+          void schedule(picker.prompt, picker.attachments, at);
         }}
       />
     );

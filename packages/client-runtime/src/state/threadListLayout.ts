@@ -74,6 +74,15 @@ export interface ThreadListPendingTask {
   readonly key: string;
 }
 
+/**
+ * Fork: a scheduled message that starts a new thread, listed beside the unsent drafts;
+ * each app brings its own shape.
+ */
+export interface ThreadListScheduledSendTask {
+  readonly environmentId: EnvironmentId;
+  readonly id: string;
+}
+
 /** A row menu entry; structurally an app's native menu action. */
 export interface ThreadListMenuAction {
   readonly id?: string;
@@ -834,6 +843,8 @@ export interface ThreadListThreadRow {
   readonly showTrailingDivider: boolean;
   /** Include queued state in item equality; outbox writes do not update thread shells. */
   readonly hasQueuedMessages: boolean;
+  /** Fork: when this thread's next scheduled message sends, or null. */
+  readonly scheduledSendAt?: string | null;
   readonly reorderSupported: boolean;
   readonly canMoveUp: boolean;
   readonly canMoveDown: boolean;
@@ -846,6 +857,16 @@ export interface ThreadListPendingListItem<
   readonly key: string;
   readonly pendingTask: P;
   readonly showPendingDivider: boolean;
+  readonly showTrailingDivider: boolean;
+}
+
+/** Fork: a scheduled message that will start a new thread, listed beside the unsent drafts. */
+export interface ThreadListScheduledSendListItem<
+  S extends ThreadListScheduledSendTask = ThreadListScheduledSendTask,
+> {
+  readonly type: "list-scheduled-send";
+  readonly key: string;
+  readonly send: S;
   readonly showTrailingDivider: boolean;
 }
 
@@ -891,10 +912,14 @@ export interface ThreadListProjectFolderMoreListItem {
   readonly hiddenCount: number;
 }
 
-export type ThreadListRowItem<P extends ThreadListPendingTask = ThreadListPendingTask> =
+export type ThreadListRowItem<
+  P extends ThreadListPendingTask = ThreadListPendingTask,
+  S extends ThreadListScheduledSendTask = ThreadListScheduledSendTask,
+> =
   | ThreadListThreadRow
   | ThreadListGroupListItem
   | ThreadListPendingListItem<P>
+  | ThreadListScheduledSendListItem<S>
   | ThreadListProjectFolderListItem
   | ThreadListProjectFolderMoreListItem
   | ThreadListWorkingShelfListItem
@@ -982,9 +1007,12 @@ function withThreadGroupHeadings<Row>(
 }
 
 /** Compare rebuilt items by content so minute ticks and partition runs do not re-render every mounted row. */
-export function threadListRowsAreEqual<P extends ThreadListPendingTask>(
-  previous: ThreadListRowItem<P>,
-  item: ThreadListRowItem<P>,
+export function threadListRowsAreEqual<
+  P extends ThreadListPendingTask,
+  S extends ThreadListScheduledSendTask = ThreadListScheduledSendTask,
+>(
+  previous: ThreadListRowItem<P, S>,
+  item: ThreadListRowItem<P, S>,
 ): boolean {
   switch (item.type) {
     case "list-thread":
@@ -1003,6 +1031,7 @@ export function threadListRowsAreEqual<P extends ThreadListPendingTask>(
         previous.timeLabel === item.timeLabel &&
         previous.showTrailingDivider === item.showTrailingDivider &&
         previous.hasQueuedMessages === item.hasQueuedMessages &&
+        previous.scheduledSendAt === item.scheduledSendAt &&
         previous.reorderSupported === item.reorderSupported &&
         previous.canMoveUp === item.canMoveUp &&
         previous.canMoveDown === item.canMoveDown
@@ -1019,6 +1048,13 @@ export function threadListRowsAreEqual<P extends ThreadListPendingTask>(
         previous.key === item.key &&
         previous.pendingTask === item.pendingTask &&
         previous.showPendingDivider === item.showPendingDivider &&
+        previous.showTrailingDivider === item.showTrailingDivider
+      );
+    case "list-scheduled-send":
+      return (
+        previous.type === "list-scheduled-send" &&
+        previous.key === item.key &&
+        previous.send === item.send &&
         previous.showTrailingDivider === item.showTrailingDivider
       );
     case "list-project-folder":
@@ -1100,9 +1136,16 @@ function createThreadListTimeLabelResolver(resolve: M) {
   };
 }
 
-export function buildThreadListRowItems<P extends ThreadListPendingTask>(input: {
+export function buildThreadListRowItems<
+  P extends ThreadListPendingTask,
+  S extends ThreadListScheduledSendTask = ThreadListScheduledSendTask,
+>(input: {
   readonly items: ReadonlyArray<ThreadListItem>;
   readonly pendingTasks: ReadonlyArray<P>;
+  /** Fork: scheduled messages that will start a new thread. */
+  readonly scheduledNewThreadSends?: ReadonlyArray<S>;
+  /** Fork: send times by `environmentId:threadId` for threads with a scheduled message. */
+  readonly scheduledSendAtByThreadKey?: ReadonlyMap<string, string>;
   readonly projectFolders?: ThreadListLayout["projectFolders"];
   readonly workingCount?: number;
   readonly workingShelfExpanded?: boolean;
@@ -1123,7 +1166,7 @@ export function buildThreadListRowItems<P extends ThreadListPendingTask>(input: 
   readonly shelfPreferencesLoading?: boolean;
   readonly groupHeadings?: ThreadListLayout["groupHeadings"];
   readonly resolve?: M;
-}): ThreadListRowItem<P>[] {
+}): ThreadListRowItem<P, S>[] {
   const resolve = input.resolve ?? mSource;
   const queuedThreadKeys = input.queuedThreadKeys?.size ? input.queuedThreadKeys : undefined;
   const headings = input.groupHeadings ?? [];
@@ -1132,7 +1175,7 @@ export function buildThreadListRowItems<P extends ThreadListPendingTask>(input: 
     headings.flatMap(({ heading }) => (heading.sharedWakeAt !== null ? [heading.group.id] : [])),
   );
   const timeLabel = createThreadListTimeLabelResolver(resolve);
-  const threadItems = input.items.map((item): ThreadListRowItem<P> => {
+  const threadItems = input.items.map((item): ThreadListRowItem<P, S> => {
     const snoozeWakeLabelText =
       item.snoozed &&
       item.thread.snoozedUntil != null &&
@@ -1159,18 +1202,29 @@ export function buildThreadListRowItems<P extends ThreadListPendingTask>(input: 
       showTrailingDivider: false,
       hasQueuedMessages:
         queuedThreadKeys?.has(`${item.thread.environmentId}:${item.thread.id}`) === true,
+      scheduledSendAt:
+        input.scheduledSendAtByThreadKey?.get(`${item.thread.environmentId}:${item.thread.id}`) ??
+        null,
       reorderSupported,
       canMoveUp: move?.canMoveUp === true,
       canMoveDown: move?.canMoveDown === true,
     };
   });
-  const pendingItems = input.pendingTasks.map((pendingTask, index): ThreadListRowItem<P> => ({
+  const pendingItems = input.pendingTasks.map((pendingTask, index): ThreadListRowItem<P, S> => ({
     type: "list-pending",
     key: `list-${pendingTask.key}`,
     pendingTask,
     showPendingDivider: index === 0,
     showTrailingDivider: false,
   }));
+  const scheduledItems = (input.scheduledNewThreadSends ?? []).map(
+    (send): ThreadListScheduledSendListItem<S> => ({
+      type: "list-scheduled-send",
+      key: `list-scheduled-send:${send.environmentId}:${send.id}`,
+      send,
+      showTrailingDivider: false,
+    }),
+  );
   const workingCount = input.workingCount ?? 0;
   const workingShelfHeaderIndex = input.workingShelfHeaderIndex ?? null;
   const snoozedCount = input.snoozedCount ?? 0;
@@ -1195,8 +1249,9 @@ export function buildThreadListRowItems<P extends ThreadListPendingTask>(input: 
   const folders = input.projectFolders;
   // Folders list only the active section, whose rows have no headings.
   const pinnedEnd = folders?.[0]?.startIndex ?? activeEnd;
-  const result: ThreadListRowItem<P>[] = [
+  const result: ThreadListRowItem<P, S>[] = [
     ...pendingItems,
+    ...scheduledItems,
     ...(folders != null
       ? [
           ...section(0, pinnedEnd, ["pinned"]),
@@ -1237,7 +1292,13 @@ export function buildThreadListRowItems<P extends ThreadListPendingTask>(input: 
     result.push(...section(settledShelfHeaderIndex, threadItems.length, ["settled"]));
   }
   return result.map((entry, index) => {
-    if (entry.type !== "list-thread" && entry.type !== "list-pending") return entry;
+    if (
+      entry.type !== "list-thread" &&
+      entry.type !== "list-pending" &&
+      entry.type !== "list-scheduled-send"
+    ) {
+      return entry;
+    }
     const next = result[index + 1];
     const showTrailingDivider =
       next?.type === "list-thread" || (next?.type === "list-pending" && !next.showPendingDivider);
@@ -1286,6 +1347,8 @@ export function buildThreadListItems(input: {
   readonly unloadedSettledCount?: number;
   /** Groups toggled away from how their section starts (see threadGroupCollapseKey). */
   readonly toggledGroupKeys?: ReadonlySet<string>;
+  /** Fork: send times by `environmentId:threadId` for threads with a scheduled message. */
+  readonly scheduledSendAtByThreadKey?: ReadonlyMap<string, string>;
 }): ThreadListLayout {
   const now = input.now;
   const pending =
@@ -1387,10 +1450,27 @@ export function buildThreadListItems(input: {
           true,
         );
   const selectedThreadKey = input.selectedThreadKey ?? null;
+  // Fork: in folders, a parked thread with a scheduled message moves up under its project's
+  // active threads, so scheduled work sits above what is done.
+  const scheduledTimes = input.scheduledSendAtByThreadKey;
+  const scheduledKey = (thread: EnvironmentThreadShell) => `${thread.environmentId}:${thread.id}`;
+  const parkedScheduled =
+    projectFolders === null || scheduledTimes === undefined || scheduledTimes.size === 0
+      ? []
+      : [...partition.snoozedThreads, ...partition.settledThreads]
+          .filter((thread) => scheduledTimes.has(scheduledKey(thread)))
+          .sort((left, right) =>
+            (scheduledTimes.get(scheduledKey(left)) ?? "").localeCompare(
+              scheduledTimes.get(scheduledKey(right)) ?? "",
+            ),
+          );
+  const parked = new Set(parkedScheduled);
+  const unlessParked = (threads: ReadonlyArray<EnvironmentThreadShell>) =>
+    parked.size === 0 ? threads : threads.filter((thread) => !parked.has(thread));
   const shelves = deriveThreadListShelves({
     workingThreads: partition.workingThreads,
-    snoozedThreads: partition.snoozedThreads,
-    settledThreads: partition.settledThreads,
+    snoozedThreads: unlessParked(partition.snoozedThreads),
+    settledThreads: unlessParked(partition.settledThreads),
     workingShelfExpanded: input.workingShelfExpanded === true,
     snoozedShelfExpanded: input.snoozedShelfExpanded === true,
     settledShelfExpanded: input.settledShelfExpanded !== false,
@@ -1443,7 +1523,7 @@ export function buildThreadListItems(input: {
   if (projectFolders !== null) {
     const built = buildProjectFolderSections({
       projectFolders,
-      activeThreads: orderedActive,
+      activeThreads: parked.size === 0 ? orderedActive : [...orderedActive, ...parkedScheduled],
       startIndex: items.length,
       selectedThreadKey,
     });
