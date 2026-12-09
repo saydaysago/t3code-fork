@@ -1,3 +1,4 @@
+// @effect-diagnostics globalDate:off -- Tests build local calendar times.
 import { expect, it } from "vite-plus/test";
 
 import {
