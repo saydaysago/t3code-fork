@@ -159,6 +159,8 @@ export function buildComposerSlashCommandItems(
     readonly offersSideChat?: boolean;
     readonly offersSecret?: boolean;
     readonly offersWrapped?: boolean;
+    /** Fork: `/schedule` opens "Send at…" for the draft. */
+    readonly offersScheduleSend?: boolean;
     readonly selectedProviderStatus: Pick<ServerProvider, "driver" | "slashCommands"> | null;
   },
   resolve: MessageResolver = mSource,
@@ -198,6 +200,15 @@ export function buildComposerSlashCommandItems(
 
   // Only the model picker and /secret work inside a message.
   if (!input.atMessageStart) return items;
+  if (input.offersScheduleSend && "schedule".includes(query)) {
+    items.push({
+      id: "cmd:schedule",
+      type: "slash-command",
+      command: "schedule",
+      label: "/schedule",
+      description: resolve(msg("Send this message later")),
+    });
+  }
   if (input.offersSideChat) {
     for (const [command, description] of [
       ["side", resolve(msg("Ask a side question in a new side chat"))],
@@ -350,6 +361,7 @@ export function useComposerCommandMenu({
   onForkLatest,
   offersSideChat = false,
   onAddSecret,
+  onScheduleSend,
 }: {
   readonly draftMessage: string;
   readonly ownerKey: string | null;
@@ -383,6 +395,8 @@ export function useComposerCommandMenu({
   readonly offersSideChat?: boolean;
   /** `/secret` opens the add-secret sheet, which inserts where the command was typed. */
   readonly onAddSecret?: (target: ComposerDraftInsertion) => void;
+  /** Fork: `/schedule` hands the draft, without the command, to "Send at…". */
+  readonly onScheduleSend?: ((prompt: string) => void) | undefined;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -530,6 +544,7 @@ export function useComposerCommandMenu({
           offersSideChat,
           offersSecret: onAddSecret !== undefined,
           offersWrapped: onOpenWrapped !== undefined,
+          offersScheduleSend: onScheduleSend !== undefined,
           selectedProviderStatus: selectedProviderStatus
             ? {
                 ...selectedProviderStatus,
@@ -955,6 +970,13 @@ export function useComposerCommandMenu({
           clearTrigger()
         );
       });
+      return;
+    }
+    if (item.type === "slash-command" && item.command === "schedule" && onScheduleSend) {
+      const cleared = replaceTextRange(draftMessage, trigger.rangeStart, trigger.rangeEnd, "");
+      setSelection({ start: cleared.cursor, end: cleared.cursor });
+      onChangeDraftMessage(cleared.text);
+      onScheduleSend(cleared.text);
       return;
     }
     if (item.type === "slash-command" && item.command === "clear" && onFreshSession) {
