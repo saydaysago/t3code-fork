@@ -148,6 +148,15 @@ import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { useLocalStorage } from "../hooks/useLocalStorage";
 import { useNowMinute } from "../hooks/useNowMinute";
 import {
+  ScheduledSendTimesContext,
+  scheduledSendAtByThreadKey as indexScheduledSendsByThreadKey,
+  useScheduledSends,
+  type ScheduledSendEntry,
+} from "../state/scheduledSends";
+import { ScheduledSendDialog } from "./chat/ScheduledSendDialog";
+import { SidebarScheduledSendRow } from "./sidebar/SidebarScheduledSends";
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+import {
   useEnvironmentIdentities,
   useConnectedEnvironmentIds,
   useEnvironmentMachines,
@@ -396,6 +405,14 @@ function SidebarSortableContext({
 
 const EMPTY_PROVIDER_ENTRIES: ReadonlyMap<string, SidebarProviderEntry> = new Map();
 const EMPTY_THREADS: readonly EnvironmentThreadShell[] = [];
+
+/** Fork: what a project folder lists under its active threads, soonest first. */
+type FolderScheduledItem =
+  | { readonly kind: "thread"; readonly thread: EnvironmentThreadShell; readonly at: string }
+  | { readonly kind: "send"; readonly entry: ScheduledSendEntry; readonly at: string };
+const EMPTY_SCHEDULED_ITEMS: readonly FolderScheduledItem[] = [];
+const EMPTY_SCHEDULED_SENDS: readonly ScheduledSendEntry[] = [];
+const EMPTY_PROJECT_FALLBACKS: readonly EnvironmentProject[] = [];
 const EMPTY_DRAFT_IDS: readonly DraftId[] = [];
 
 const REVEAL_ROW_CLASS_NAME =
@@ -482,6 +499,10 @@ function useSidebarThreads(input: {
   readonly folderGroups: readonly SidebarProjectSnapshot[] | null;
   // Keeps folders with no active threads, so a project the user filtered to or pinned can start one.
   readonly keepEmptyFolders: (group: SidebarProjectSnapshot) => boolean;
+  /** Fork: when each thread's scheduled message sends, by thread key. */
+  readonly scheduledSendAtByThreadKey: ReadonlyMap<string, string>;
+  /** Fork: scheduled messages that will start a new thread. */
+  readonly scheduledNewThreadSends: readonly ScheduledSendEntry[];
 }) {
   const {
     projectScopeKey,
@@ -495,6 +516,8 @@ function useSidebarThreads(input: {
     departingThreadKey,
     folderGroups,
     keepEmptyFolders: keepEmpty,
+    scheduledSendAtByThreadKey,
+    scheduledNewThreadSends,
   } = input;
   const shelfRouteThreadKey = routeRowThreadKey === departingThreadKey ? null : routeRowThreadKey;
   // Folders already separate the work, so boring mode has no Working shelf.
@@ -552,6 +575,55 @@ function useSidebarThreads(input: {
 
   const { pinnedThreads, activeThreads, workingThreads, snoozedThreads, settledThreads } =
     partition;
+  // Fork: in folders, a parked thread with a message waiting moves up under its project's
+  // active threads, so scheduled work sits above what is done.
+  const parkedScheduled =
+    folderGroups === null || scheduledSendAtByThreadKey.size === 0
+      ? EMPTY_THREADS
+      : [...snoozedThreads, ...settledThreads].filter((thread) =>
+          scheduledSendAtByThreadKey.has(threadShellKey(thread)),
+        );
+  const parkedScheduledKeys = new Set(parkedScheduled.map(threadShellKey));
+  const unlessScheduled = (list: readonly EnvironmentThreadShell[]) =>
+    parkedScheduledKeys.size === 0
+      ? list
+      : list.filter((thread) => !parkedScheduledKeys.has(threadShellKey(thread)));
+  const shelfSnoozedThreads = unlessScheduled(snoozedThreads);
+  const shelfSettledThreads = unlessScheduled(settledThreads);
+  const scheduledByFolder = new Map<string, FolderScheduledItem[]>();
+  if (folderGroups !== null) {
+    const add = (projectKey: string, item: FolderScheduledItem) => {
+      const list = scheduledByFolder.get(projectKey);
+      if (list === undefined) scheduledByFolder.set(projectKey, [item]);
+      else list.push(item);
+    };
+    for (const folder of groupSidebarThreadsByProject(folderGroups, parkedScheduled, () => false)) {
+      for (const thread of folder.threads) {
+        add(folder.group.projectKey, {
+          kind: "thread",
+          thread,
+          at: scheduledSendAtByThreadKey.get(threadShellKey(thread)) ?? "",
+        });
+      }
+    }
+    const sends = scheduledNewThreadSends.map((entry) => ({
+      environmentId: entry.environmentId,
+      projectId: entry.task.projectId,
+      entry,
+    }));
+    for (const folder of groupSidebarThreadsByProject(folderGroups, sends, () => false)) {
+      for (const send of folder.threads) {
+        add(folder.group.projectKey, {
+          kind: "send",
+          entry: send.entry,
+          at: send.entry.task.nextRunAt,
+        });
+      }
+    }
+    for (const list of scheduledByFolder.values()) {
+      list.sort((left, right) => left.at.localeCompare(right.at));
+    }
+  }
   // Older settled threads load in pages; the shelf lists them only as far as they are loaded.
   const olderSettledShelf = useOlderSettledShelf({
     scopes: resolveOlderSettledScopes({
@@ -563,8 +635,8 @@ function useSidebarThreads(input: {
   });
   const shelves = deriveThreadListShelves({
     workingThreads,
-    snoozedThreads,
-    settledThreads,
+    snoozedThreads: shelfSnoozedThreads,
+    settledThreads: shelfSettledThreads,
     workingShelfExpanded,
     snoozedShelfExpanded,
     settledShelfExpanded,
@@ -585,7 +657,11 @@ function useSidebarThreads(input: {
   const projectFolders =
     folderGroups === null
       ? null
-      : groupSidebarThreadsByProject(folderGroups, activeThreads, keepEmpty).map((folder) => {
+      : groupSidebarThreadsByProject(
+          folderGroups,
+          activeThreads,
+          (group) => keepEmpty(group) || scheduledByFolder.has(group.projectKey),
+        ).map((folder) => {
           const collapsed = !resolveProjectExpanded(
             projectExpandedById,
             sidebarFolderExpansionKeys(folder.group),
@@ -607,13 +683,19 @@ function useSidebarThreads(input: {
                 ],
             hiddenThreads: listsAll ? EMPTY_THREADS : hidden,
             canShowLess: showAll && hidden.length > 0,
+            scheduledItems: collapsed
+              ? EMPTY_SCHEDULED_ITEMS
+              : (scheduledByFolder.get(folder.group.projectKey) ?? EMPTY_SCHEDULED_ITEMS),
           };
         });
   const orderedThreads = [
     ...pinnedThreads,
     ...(projectFolders === null
       ? activeThreads
-      : projectFolders.flatMap((folder) => folder.threads)),
+      : projectFolders.flatMap((folder) => [
+          ...folder.threads,
+          ...folder.scheduledItems.flatMap((item) => (item.kind === "thread" ? [item.thread] : [])),
+        ])),
     ...visibleWorkingThreads,
     ...visibleSnoozedThreads,
     ...renderedSettledThreads,
@@ -654,6 +736,15 @@ function useSidebarThreads(input: {
     workingShelfExpanded,
     toggleWorkingShelf: () => setWorkingShelfExpanded((value) => !value),
     projectFolders,
+    // Without folders, sends that start a new thread are listed with the drafts.
+    listedScheduledSends:
+      folderGroups !== null
+        ? EMPTY_SCHEDULED_SENDS
+        : scheduledNewThreadSends.filter(
+            (entry) =>
+              scopedProjectKeys === null ||
+              scopedProjectKeys.has(`${entry.environmentId}:${entry.task.projectId}`),
+          ),
     toggleProjectFolder: (group: SidebarProjectSnapshot) => {
       const keys = sidebarFolderExpansionKeys(group);
       setProjectExpanded(keys, !resolveProjectExpanded(projectExpandedById, keys));
@@ -979,6 +1070,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     projectDisplayNameByKey,
     projectIconFallbacksByKey,
   } = useSidebarLookups();
+  // Fork: "Send at…" messages waiting on each environment that supports one-time tasks.
+  const scheduledSendEnvironmentIds = [...serverConfigs]
+    .filter(([, config]) => config.environment.capabilities.oneTimeSchedules === true)
+    .map(([environmentId]) => environmentId);
+  const scheduledSends = useScheduledSends(scheduledSendEnvironmentIds);
+  const scheduledSendAtByKey = indexScheduledSendsByThreadKey(scheduledSends);
+  const scheduledNewThreadSends = scheduledSends.filter((entry) => entry.task.threadId === null);
+  const [openScheduledSend, setOpenScheduledSend] = useState<ScheduledSendEntry | null>(null);
   const delegatedUnderParent = useDelegatedUnderParent();
   const router = useRouter();
   const { isMobile, setOpenMobile } = useSidebarMobile();
@@ -1380,6 +1479,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     activeKeys,
     pinnedKeysById,
     activeKeysById,
+    listedScheduledSends,
   } = useSidebarThreads({
     projectScopeKey,
     scopedProjectKeys,
@@ -1398,6 +1498,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       : null,
     keepEmptyFolders: (group) =>
       scopedProjectGroups.length > 0 || (group.pinned && !group.archived),
+    scheduledSendAtByThreadKey: scheduledSendAtByKey,
+    scheduledNewThreadSends,
   });
 
   const setThreadGroups = useSetThreadGroups();
@@ -3504,6 +3606,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   return (
     <SidebarFolderDrop>
       <SidebarChromeHeader isElectron={isElectron} />
+      <ScheduledSendTimesContext.Provider value={scheduledSendAtByKey}>
       <SidebarContent
         ref={sidebarContentRef}
         className="min-h-full"
@@ -3807,16 +3910,23 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           }
                           wokeAt={threadWokeAt(thread, { now: snoozeNow })}
                           isActive={routeRowThreadKey === threadKey}
-                          revealRef={routeRowThreadKey === threadKey ? revealActiveRow : undefined}
+                            revealRef={
+                              routeRowThreadKey === threadKey ? revealActiveRow : undefined
+                            }
                           isRouteThread={routeThreadKey === threadKey}
                           readOpensPullRequestsInRightPanel={readOpensPullRequestsInRightPanel}
-                          jumpLabel={showJumpHints ? (jumpLabelByKey.get(threadKey) ?? null) : null}
-                          environmentLabel={environmentLabelById.get(thread.environmentId) ?? null}
+                            jumpLabel={
+                              showJumpHints ? (jumpLabelByKey.get(threadKey) ?? null) : null
+                            }
+                            environmentLabel={
+                              environmentLabelById.get(thread.environmentId) ?? null
+                            }
                           environmentMachine={
                             environmentMachineById.get(thread.environmentId) ?? "server"
                           }
                           project={
-                            projectByKey.get(`${thread.environmentId}:${thread.projectId}`) ?? null
+                              projectByKey.get(`${thread.environmentId}:${thread.projectId}`) ??
+                              null
                           }
                           projectIconFallbacks={projectIconFallbacksByKey.get(
                             `${thread.environmentId}:${thread.projectId}`,
@@ -3868,6 +3978,23 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         onNavigateToDraft={navigateToDraft}
                         onDraftContextMenu={handleDraftContextMenu}
                       />,
+                      ...listedScheduledSends.map((entry) => {
+                        const projectKey =
+                          `${entry.environmentId}:${entry.task.projectId}` as const;
+                        return (
+                          <SidebarScheduledSendRow
+                            key={`scheduled-send:${entry.task.id}`}
+                            entry={entry}
+                            variant="card"
+                            project={projectByKey.get(projectKey) ?? null}
+                            projectIconFallbacks={
+                              projectIconFallbacksByKey.get(projectKey) ?? EMPTY_PROJECT_FALLBACKS
+                            }
+                            projectDisplayName={projectDisplayNameByKey.get(projectKey) ?? null}
+                            onOpen={setOpenScheduledSend}
+                          />
+                        );
+                      }),
                     ];
                     for (const item of sidebarListItems) {
                       if (item.kind === "group") {
@@ -4011,6 +4138,31 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               </li>,
                             );
                           }
+                            for (const item of folder.scheduledItems) {
+                              if (item.kind === "thread") {
+                                const key = threadShellKey(item.thread);
+                                items.push(
+                                  renderThreadRow(
+                                    item.thread,
+                                    sectionByThreadKey.get(key) ?? "settled",
+                                    folderRow,
+                                  ),
+                                );
+                              } else {
+                                items.push(
+                                  <SidebarScheduledSendRow
+                                    key={`scheduled-send:${item.entry.task.id}`}
+                                    entry={item.entry}
+                                    variant="folder"
+                                    project={null}
+                                    projectIconFallbacks={EMPTY_PROJECT_FALLBACKS}
+                                    projectDisplayName={null}
+                                    navigationParent={folderRow}
+                                    onOpen={setOpenScheduledSend}
+                                  />,
+                                );
+                              }
+                            }
                         }
                         continue;
                       }
@@ -4168,7 +4320,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           ) : null}
         </SidebarGroup>
       </SidebarContent>
+      </ScheduledSendTimesContext.Provider>
       <SidebarChromeFooter />
+      <ScheduledSendDialog entry={openScheduledSend} onClose={() => setOpenScheduledSend(null)} />
     </SidebarFolderDrop>
   );
 }

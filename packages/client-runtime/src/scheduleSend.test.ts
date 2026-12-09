@@ -4,7 +4,9 @@ import { expect, it } from "vite-plus/test";
 import {
   buildScheduleSendInput,
   fromLocalDateTimeInputValue,
+  isPendingScheduledSend,
   isScheduleSendTimeValid,
+  rescheduleSendInput,
   scheduleSendQuickPicks,
   scheduleSendTitle,
   toLocalDateTimeInputValue,
@@ -103,4 +105,69 @@ it("schedules a new thread from a draft using its workspace strategy", () => {
     projectId: "project-1",
     creationSource: "web",
   });
+});
+
+it("sends files along and leaves them out when there are none", () => {
+  const thread = {
+    environmentId: "env" as never,
+    id: "thread-1" as never,
+    projectId: "project-1" as never,
+    modelSelection: { instanceId: "claude" as never, model: "opus" },
+    runtimeMode: "full-access" as never,
+    interactionMode: "default" as never,
+  };
+  const image = {
+    type: "image",
+    id: "pending-1",
+    name: "a.png",
+    mimeType: "image/png",
+    sizeBytes: 3,
+  } as const;
+  const base = { thread, prompt: "look", at: local(9, 4), creationSource: "web" } as const;
+  expect(buildScheduleSendInput({ ...base, attachments: [image as never] }).attachments).toEqual([
+    image,
+  ]);
+  expect("attachments" in buildScheduleSendInput({ ...base, attachments: [] })).toBe(false);
+});
+
+it("lists only enabled one-time tasks that have yet to run", () => {
+  const once = { type: "once", runAt: "2026-12-09T12:00:00.000Z" } as const;
+  const pending = { enabled: true, schedule: once, nextRunAt: "2026-12-09T12:00:00.000Z" };
+  expect(isPendingScheduledSend(pending)).toBe(true);
+  expect(isPendingScheduledSend({ ...pending, enabled: false })).toBe(false);
+  expect(isPendingScheduledSend({ ...pending, nextRunAt: null })).toBe(false);
+  expect(
+    isPendingScheduledSend({ ...pending, schedule: { type: "interval", everyMs: 60_000 } }),
+  ).toBe(false);
+});
+
+it("reschedules a send in place and keeps its thread", () => {
+  const task = {
+    id: "task-1",
+    title: "t",
+    prompt: "p",
+    enabled: true,
+    schedule: { type: "once", runAt: "2026-12-09T12:00:00.000Z" },
+    projectId: "project-1",
+    threadId: "thread-1",
+    threadMode: "continue",
+    workspaceStrategy: { type: "root" },
+    modelSelection: { instanceId: "claude", model: "opus" },
+    runtimeMode: "full-access",
+    interactionMode: "default",
+    attachments: [
+      { type: "image", id: "scheduled-1", name: "a", mimeType: "image/png", sizeBytes: 1 },
+    ],
+  } as never;
+  const at = local(10, 4);
+  const input = rescheduleSendInput(task, at);
+  expect(input).toMatchObject({
+    id: "task-1",
+    requireExisting: true,
+    schedule: { type: "once", runAt: at.toISOString() },
+    threadId: "thread-1",
+    threadMode: "continue",
+  });
+  // Left out, so the server keeps the stored files.
+  expect("attachments" in input).toBe(false);
 });
