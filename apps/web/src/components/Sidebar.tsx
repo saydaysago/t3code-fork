@@ -155,7 +155,6 @@ import {
   useScheduledSendTimes,
   type ScheduledSendEntry,
 } from "../state/scheduledSends";
-import { ScheduledSendDialog } from "./chat/ScheduledSendDialog";
 import { SidebarScheduledSendRow } from "./sidebar/SidebarScheduledSends";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import {
@@ -1125,7 +1124,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const scheduledSends = useScheduledSends(scheduledSendEnvironmentIds);
   const scheduledSendAtByKey = useScheduledSendTimes(scheduledSendEnvironmentIds);
   const scheduledNewThreadSends = scheduledSends.filter((entry) => entry.task.threadId === null);
-  const [openScheduledSend, setOpenScheduledSend] = useState<ScheduledSendEntry | null>(null);
   const delegatedUnderParent = useDelegatedUnderParent();
   const router = useRouter();
   const { isMobile, setOpenMobile } = useSidebarMobile();
@@ -1832,6 +1830,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     setScrollActiveSearchResult(true);
     setIsKeyboardSearchHighlight(false);
     setSearchHighlightKey(null);
+  };
+  /** Fork: a scheduled message opens in the scheduled-task editor, like the thread details pencil. */
+  const openScheduledSend = (entry: ScheduledSendEntry) => {
+    clearSelection();
+    if (isMobile) {
+      setOpenMobile(false);
+    }
+    void router.navigate({
+      to: "/settings/scheduled-tasks",
+      search: { environmentId: entry.environmentId, taskId: entry.task.id },
+    });
   };
   const clearThreadSearch = () => {
     useSearchQueryHistoryStore.getState().remember(threadSearchQuery);
@@ -4316,7 +4325,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               projectIconFallbacksByKey.get(projectKey) ?? EMPTY_PROJECT_FALLBACKS
                             }
                             projectDisplayName={projectDisplayNameByKey.get(projectKey) ?? null}
-                            onOpen={setOpenScheduledSend}
+                              onOpen={openScheduledSend}
                           />
                         );
                       }),
@@ -4486,7 +4495,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                     projectIconFallbacks={EMPTY_PROJECT_FALLBACKS}
                                     projectDisplayName={null}
                                     navigationParent={folderRow}
-                                    onOpen={setOpenScheduledSend}
+                                    onOpen={openScheduledSend}
                                   />,
                                 );
                               }
@@ -4650,7 +4659,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       </SidebarContent>
       </ScheduledSendTimesContext.Provider>
       <SidebarChromeFooter isElectron={isElectron} />
-      <ScheduledSendDialog entry={openScheduledSend} onClose={() => setOpenScheduledSend(null)} />
     </SidebarFolderDrop>
   );
 }
