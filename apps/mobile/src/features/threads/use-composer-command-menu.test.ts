@@ -82,6 +82,20 @@ describe("mobile slash commands", () => {
     expect(build(false)).toEqual(["pcmd:clear"]);
     expect(build(true, false)).toEqual([]);
   });
+
+  it("offers /schedule anywhere in the message where Send at… is available", () => {
+    const build = (offersScheduleSend: boolean, atMessageStart = true) =>
+      buildComposerSlashCommandItems({
+        query: "sch",
+        atMessageStart,
+        hasThread: true,
+        offersScheduleSend,
+        selectedProviderStatus: null,
+      }).map((item) => item.id);
+    expect(build(true)).toEqual(["cmd:schedule"]);
+    expect(build(false)).toEqual([]);
+    expect(build(true, false)).toEqual(["cmd:schedule"]);
+  });
 });
 
 describe("mobile model mentions", () => {

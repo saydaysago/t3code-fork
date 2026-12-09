@@ -127,6 +127,8 @@ export function buildComposerSlashCommandItems(
     /** T3's `/clear` replaces the provider's, which would clear a session T3 still treats as live. */
     readonly offersFreshSession?: boolean;
     readonly offersSideChat?: boolean;
+    /** Fork: `/schedule` opens "Send at…" for the draft. */
+    readonly offersScheduleSend?: boolean;
     readonly selectedProviderStatus: Pick<ServerProvider, "driver" | "slashCommands"> | null;
   },
   resolve: MessageResolver = m,
@@ -143,6 +145,16 @@ export function buildComposerSlashCommandItems(
         },
       ]
     : [];
+
+  if (input.offersScheduleSend && "schedule".includes(query)) {
+    items.push({
+      id: "cmd:schedule",
+      type: "slash-command",
+      command: "schedule",
+      label: "/schedule",
+      description: resolve(msg("Send this message later")),
+    });
+  }
 
   // Providers expand commands only at the start of a message. T3 commands
   // change local state and do not have this restriction, except `/clear`.
@@ -285,6 +297,7 @@ export function useComposerCommandMenu({
   modelProviders,
   onFreshSession,
   offersSideChat = false,
+  onScheduleSend,
 }: {
   readonly draftMessage: string;
   readonly ownerKey: string | null;
@@ -313,6 +326,8 @@ export function useComposerCommandMenu({
   /** Arms a fresh session for the next message; absent where `/clear` is unavailable. */
   readonly onFreshSession?: () => void;
   readonly offersSideChat?: boolean;
+  /** Fork: `/schedule` hands the draft, without the command, to "Send at…". */
+  readonly onScheduleSend?: ((prompt: string) => void) | undefined;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -422,6 +437,7 @@ export function useComposerCommandMenu({
           offersUsageLimits,
           offersFreshSession: onFreshSession !== undefined,
           offersSideChat,
+          offersScheduleSend: onScheduleSend !== undefined,
           selectedProviderStatus: selectedProviderStatus
             ? {
                 ...selectedProviderStatus,
@@ -694,6 +710,13 @@ export function useComposerCommandMenu({
     };
     if (item.type === "slash-command" && item.command === "model") {
       clearTriggerThen(onOpenModelPicker);
+      return;
+    }
+    if (item.type === "slash-command" && item.command === "schedule" && onScheduleSend) {
+      const cleared = replaceTextRange(draftMessage, trigger.rangeStart, trigger.rangeEnd, "");
+      setSelection({ start: cleared.cursor, end: cleared.cursor });
+      onChangeDraftMessage(cleared.text);
+      onScheduleSend(cleared.text);
       return;
     }
     if (item.type === "slash-command" && item.command === "clear" && onFreshSession) {
