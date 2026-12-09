@@ -13,7 +13,7 @@ import { scopedProjectKey } from "../../lib/scopedEntities";
 import { connectionTone } from "../connection/connectionTone";
 import { runtimeConnectionErrorText } from "../connection/environmentStatusText";
 import { AppBar } from "../../components/ui/AppBar";
-import { ThreadId } from "@t3tools/contracts";
+import { type OrchestrationV2ThreadLaunchWorkspaceStrategy, ThreadId } from "@t3tools/contracts";
 
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtomValue } from "@effect/atom-react";
@@ -1090,6 +1090,25 @@ export function NewTaskDraftScreen(props: {
           editorRef: promptInputRef,
           sendBlockedReason: setupBlockReason,
           interactionLocked: isComposerInteractionLocked,
+          workspaceStrategy:
+            flow.workspaceMode === "worktree" && !flow.selectedWorktreePath
+              ? flow.isGitRepo && !selectedBranchName
+                ? null
+                : ({
+                    type: "worktree",
+                    baseRef: selectedBranchName ?? "HEAD",
+                    ...(flow.startFromOrigin ? { startFromOrigin: true } : {}),
+                  } satisfies OrchestrationV2ThreadLaunchWorkspaceStrategy)
+              : flow.selectedWorktreePath
+                ? ({
+                    type: "existing_worktree",
+                    worktreePath: flow.selectedWorktreePath,
+                    ...(selectedBranchName ? { branch: selectedBranchName } : {}),
+                  } satisfies OrchestrationV2ThreadLaunchWorkspaceStrategy)
+                : ({
+                    type: "root",
+                    ...(selectedBranchName ? { branch: selectedBranchName } : {}),
+                  } satisfies OrchestrationV2ThreadLaunchWorkspaceStrategy),
         }}
         canOperateThread={canOperate}
         selectedThread={thread}
