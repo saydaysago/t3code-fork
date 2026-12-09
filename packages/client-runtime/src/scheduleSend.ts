@@ -1,3 +1,4 @@
+// @effect-diagnostics globalDate:off -- "Send at…" works in the device's local calendar, like the native date pickers.
 import type {
   EnvironmentId,
   ModelSelection,
@@ -27,7 +28,7 @@ export interface ScheduleSendQuickPick {
 }
 
 /** Times this soon are refused, so a run never lands in the past by the time the server saves it. */
-export const SCHEDULE_SEND_MIN_LEAD_MS = 60_000;
+const SCHEDULE_SEND_MIN_LEAD_MS = 60_000;
 
 function atLocalTime(base: Date, dayOffset: number, hours: number): Date {
   const at = new Date(base);
