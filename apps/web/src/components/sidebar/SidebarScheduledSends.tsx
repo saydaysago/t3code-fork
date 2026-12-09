@@ -12,7 +12,7 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 /** Fork: the tint of rows that have a "Send at…" message waiting. */
 export const scheduledSurfaceClassName = "bg-info/6 hover:bg-info/10";
-export const scheduledIconClassName = "size-3.5 shrink-0 text-info-foreground";
+const scheduledIconClassName = "size-3.5 shrink-0 text-info-foreground";
 
 /** Now, to the minute; the minute tick is UTC without a zone mark. */
 function useNowDate(): Date {
