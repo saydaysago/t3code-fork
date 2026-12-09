@@ -144,7 +144,7 @@ function ScheduleSendDialogBody({
       return;
     }
     setPending(true);
-    try {
+    await (async () => {
       const attachments = await uploadedAttachments();
       if (attachments === null) {
         fail(
@@ -199,9 +199,7 @@ function ScheduleSendDialogBody({
       });
       onScheduled(request);
       onClose();
-    } finally {
-      setPending(false);
-    }
+    })().finally(() => setPending(false));
   };
 
   return (

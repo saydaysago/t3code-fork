@@ -117,7 +117,7 @@ function ScheduledSendDialogBody({
   const sendNow = async () => {
     if (busy) return;
     setBusy(true);
-    try {
+    await (async () => {
       const sent = await act(gt`Could not send the message`, () =>
         runTaskNow({ environmentId, input: { id: task.id } }),
       );
@@ -128,9 +128,7 @@ function ScheduledSendDialogBody({
       );
       toastManager.add({ type: "success", title: gt`Message sent` });
       onClose();
-    } finally {
-      setBusy(false);
-    }
+    })().finally(() => setBusy(false));
   };
 
   const reschedule = async (at: Date) => {
@@ -140,7 +138,7 @@ function ScheduledSendDialogBody({
       return;
     }
     setBusy(true);
-    try {
+    await (async () => {
       const moved = await act(gt`Could not change the time`, () =>
         upsertTask({ environmentId, input: rescheduleSendInput(task, at) }),
       );
@@ -151,24 +149,20 @@ function ScheduledSendDialogBody({
         description: gt`Sends ${{ time: fullFormat.format(at) }}.`,
       });
       onClose();
-    } finally {
-      setBusy(false);
-    }
+    })().finally(() => setBusy(false));
   };
 
   const remove = async () => {
     if (busy) return;
     setBusy(true);
-    try {
+    await (async () => {
       const removed = await act(gt`Could not delete the message`, () =>
         deleteTask({ environmentId, input: { id: task.id } }),
       );
       if (!removed) return;
       toastManager.add({ type: "success", title: gt`Scheduled message deleted` });
       onClose();
-    } finally {
-      setBusy(false);
-    }
+    })().finally(() => setBusy(false));
   };
 
   return (
