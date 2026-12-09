@@ -14,11 +14,13 @@ import {
 } from "@t3tools/client-runtime/state/thread-list";
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
+import { useAtomValue } from "@effect/atom-react";
 import { useLocale, useMessages } from "gt-react-native";
 import { useMemo, useState, useSyncExternalStore } from "react";
 
 import { scopedProjectKey, scopedThreadKey } from "../../lib/scopedEntities";
 import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "../../state/olderSettledShelf";
+import { scheduledNewThreadSendsAtom, scheduledSendTimesAtom } from "../../state/scheduled-sends";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import {
   buildThreadListItems,
@@ -288,6 +290,9 @@ export function useThreadList(input: {
     visibleCount: input.searchQuery.trim().length === 0 ? input.settledLimit : 0,
   });
   const { isListed, unloadedCount } = olderSettledShelf;
+  // Fork: threads with a "Send at…" message waiting, and sends that start a new thread.
+  const scheduledSendAtByThreadKey = useAtomValue(scheduledSendTimesAtom);
+  const allScheduledNewThreadSends = useAtomValue(scheduledNewThreadSendsAtom);
   const layout = useMemo(
     () =>
       buildThreadListItems({
@@ -315,6 +320,7 @@ export function useThreadList(input: {
         settledShelfExpanded: input.settledShelfExpanded,
         selectedThreadKey: input.selectedThreadKey,
         toggledGroupKeys: input.toggledGroupKeys,
+        scheduledSendAtByThreadKey,
         isListedSettled: isListed,
         unloadedSettledCount: unloadedCount(
           threads.filter(
@@ -352,6 +358,7 @@ export function useThreadList(input: {
       isListed,
       unloadedCount,
       scopes,
+      scheduledSendAtByThreadKey,
     ],
   );
   const olderSettledFailed = useOlderSettledShelfGrowth(
@@ -377,6 +384,23 @@ export function useThreadList(input: {
         (searchQuery.length === 0 || pendingTask.title.toLocaleLowerCase().includes(searchQuery)),
     );
   }, [input.projectRefs, input.searchQuery, input.pendingTasks, input.environmentId]);
+  const scheduledNewThreadSends = useMemo(() => {
+    if (allScheduledNewThreadSends.length === 0) return allScheduledNewThreadSends;
+    const scopedProjectKeys =
+      input.projectRefs == null
+        ? null
+        : new Set(
+            input.projectRefs.map((ref) => scopedProjectKey(ref.environmentId, ref.projectId)),
+          );
+    const searchQuery = input.searchQuery.trim().toLocaleLowerCase();
+    return allScheduledNewThreadSends.filter(
+      (send) =>
+        (input.environmentId === null || send.environmentId === input.environmentId) &&
+        (scopedProjectKeys === null ||
+          scopedProjectKeys.has(scopedProjectKey(send.environmentId, send.projectId))) &&
+        (searchQuery.length === 0 || send.title.toLocaleLowerCase().includes(searchQuery)),
+    );
+  }, [input.projectRefs, input.searchQuery, allScheduledNewThreadSends, input.environmentId]);
   const visibleReorderMask = visibleReorderSupportMask(
     layout.items,
     input.pinReorderEnvironmentIds,
@@ -391,6 +415,8 @@ export function useThreadList(input: {
     return buildThreadListRowItems({
       items: layout.items,
       pendingTasks,
+      scheduledNewThreadSends,
+      scheduledSendAtByThreadKey,
       projectFolders: layout.projectFolders,
       workingCount: layout.workingCount,
       workingShelfExpanded: input.workingShelfExpanded,
@@ -415,6 +441,8 @@ export function useThreadList(input: {
   }, [
     layout,
     pendingTasks,
+    scheduledNewThreadSends,
+    scheduledSendAtByThreadKey,
     input.workingShelfExpanded,
     input.snoozedShelfExpanded,
     input.settledShelfExpanded,
