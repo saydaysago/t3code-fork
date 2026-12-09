@@ -79,7 +79,7 @@ export function useScheduleSend(input: {
     if (!input.available) {
       Dialog.alert(
         gt`Can't schedule here`,
-        gt`Scheduling works in a thread that has started, on an environment that supports one-time tasks.`,
+        gt`This environment does not support one-time scheduled tasks.`,
       );
       return false;
     }

@@ -66,6 +66,7 @@ import { htmlRenderFromToolItem } from "@t3tools/shared/toolOutput";
 import type { AssistantCitation } from "@t3tools/contracts/assistantCitations";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import type {
+  OrchestrationV2ThreadLaunchWorkspaceStrategy,
   EnvironmentId,
   MessageId,
   RuntimeRequestId,
@@ -286,6 +287,7 @@ export interface ThreadDetailScreenProps {
     readonly editorRef: React.RefObject<ComposerEditorHandle | null>;
     readonly sendBlockedReason: string | null;
     readonly interactionLocked: boolean;
+    readonly workspaceStrategy?: OrchestrationV2ThreadLaunchWorkspaceStrategy | null;
   };
   readonly worktreeSetup?: WorktreeSetupCardProps | null;
   readonly canOperateThread: boolean;
@@ -2310,6 +2312,7 @@ function ThreadDetailBody(
                     <>
                       <ThreadComposer
                         isDraft={Boolean(props.draftMode)}
+                        draftWorkspaceStrategy={props.draftMode?.workspaceStrategy}
                         canOperateThread={props.canOperateThread}
                         reportedModelSelection={reportedModelSelection}
                         editorRef={composerEditorRef}

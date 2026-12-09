@@ -100,6 +100,7 @@ import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
   missingWorkspacePath,
   WORKSPACE_MISSING_ERROR_CODE,
+  type OrchestrationV2ThreadLaunchWorkspaceStrategy,
 } from "@t3tools/contracts/orchestrationV2";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
@@ -2783,6 +2784,31 @@ export default function ChatView(props: ChatViewProps) {
       ? (draftThread?.worktreeRepositories ?? rememberedWorktreeRepositories)
       : undefined,
   }).strategyRepositories;
+  // Fork: workspace strategy for scheduling a brand-new draft thread without sending a turn first.
+  const draftScheduleWorkspaceStrategy: OrchestrationV2ThreadLaunchWorkspaceStrategy | null =
+    routeKind !== "draft"
+      ? { type: "root" }
+      : sendEnvMode === "worktree" && !activeThread?.worktreePath
+        ? isGitRepo && !activeThreadBranch && !activeProjectIsScratch
+          ? null
+          : activeProjectIsScratch
+            ? { type: "root" }
+            : {
+                type: "worktree",
+                baseRef: isGitRepo ? activeThreadBranch! : "HEAD",
+                ...(startFromOrigin ? { startFromOrigin: true } : {}),
+                ...(worktreeRepositories ? { repositories: worktreeRepositories } : {}),
+              }
+        : activeThread?.worktreePath
+          ? {
+              type: "existing_worktree",
+              worktreePath: activeThread.worktreePath,
+              ...(activeThreadBranch ? { branch: activeThreadBranch } : {}),
+            }
+          : {
+              type: "root",
+              ...(activeThreadBranch ? { branch: activeThreadBranch } : {}),
+            };
   const localCheckoutBranchMismatch = isServerThread
     ? resolveLocalCheckoutBranchMismatch({
         effectiveEnvMode: envMode,
@@ -4554,6 +4580,7 @@ export default function ChatView(props: ChatViewProps) {
                                 routeKind={routeKind}
                                 routeThreadRef={routeThreadRef}
                                 draftId={draftId}
+                                draftScheduleWorkspaceStrategy={draftScheduleWorkspaceStrategy}
                                 activeThreadId={activeThreadId}
                                 activeThread={activeThread}
                                 activeThreadRuns={serverProjection?.runs ?? EMPTY_RUNS}

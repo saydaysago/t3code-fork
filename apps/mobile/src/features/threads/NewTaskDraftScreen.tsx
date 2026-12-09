@@ -17,7 +17,10 @@ import { AppBar } from "../../components/ui/AppBar";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@t3tools/contracts/chatAttachment";
-import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
+import type {
+  OrchestrationV2ThreadLaunchWorkspaceStrategy,
+  ThreadGroup,
+} from "@t3tools/contracts/orchestrationV2";
 import { DEFAULT_PROVIDER_INTERACTION_MODE } from "@t3tools/contracts/providerPolicy";
 import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 
@@ -1155,6 +1158,25 @@ export function NewTaskDraftScreen(props: {
           editorRef: promptInputRef,
           sendBlockedReason: setupBlockReason,
           interactionLocked: isComposerInteractionLocked,
+          workspaceStrategy:
+            flow.workspaceMode === "worktree" && !flow.selectedWorktreePath
+              ? flow.isGitRepo && !selectedBranchName
+                ? null
+                : ({
+                    type: "worktree",
+                    baseRef: selectedBranchName ?? "HEAD",
+                    ...(flow.startFromOrigin ? { startFromOrigin: true } : {}),
+                  } satisfies OrchestrationV2ThreadLaunchWorkspaceStrategy)
+              : flow.selectedWorktreePath
+                ? ({
+                    type: "existing_worktree",
+                    worktreePath: flow.selectedWorktreePath,
+                    ...(selectedBranchName ? { branch: selectedBranchName } : {}),
+                  } satisfies OrchestrationV2ThreadLaunchWorkspaceStrategy)
+                : ({
+                    type: "root",
+                    ...(selectedBranchName ? { branch: selectedBranchName } : {}),
+                  } satisfies OrchestrationV2ThreadLaunchWorkspaceStrategy),
         }}
         canOperateThread={canOperate}
         selectedThread={thread}
