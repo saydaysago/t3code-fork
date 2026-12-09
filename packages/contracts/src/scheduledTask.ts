@@ -10,6 +10,7 @@ import {
   ThreadId,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
+import { ChatAttachment } from "./chatAttachment.ts";
 import { ModelSelection } from "./modelSelection.ts";
 import {
   OrchestrationV2Actor,
@@ -276,6 +277,8 @@ export const ScheduledTask = Schema.Struct({
   webhook: Schema.optional(ScheduledTaskWebhookEndpoint),
   /** Why the task cannot run regardless of `enabled`, such as a managed policy refusing webhooks. */
   blockedByPolicy: Schema.optionalKey(Schema.String),
+  /** Fork: files each run sends with the prompt. Absent when there are none. */
+  attachments: Schema.optionalKey(Schema.Array(ChatAttachment)),
 });
 export type ScheduledTask = typeof ScheduledTask.Type;
 
@@ -313,6 +316,11 @@ export const ScheduledTaskUpsertInput = Schema.Struct({
   interactionMode: ProviderInteractionMode,
   createdBy: Schema.optional(OrchestrationV2Actor),
   creationSource: Schema.optional(OrchestrationV2CreationSource),
+  /**
+   * Fork: files each run sends with the prompt. Pending uploads are claimed by the save.
+   * Omitted keeps the stored files; [] removes them.
+   */
+  attachments: Schema.optional(Schema.Array(ChatAttachment)),
 });
 export type ScheduledTaskUpsertInput = typeof ScheduledTaskUpsertInput.Type;
 

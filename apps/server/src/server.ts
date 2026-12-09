@@ -249,6 +249,7 @@ import * as CursorUsageAccounts from "@t3tools/provider-cursor/server/CursorUsag
 import * as UsageService from "./usage/UsageService.ts";
 import * as CodexUsageHistory from "./usage/CodexUsageHistory.ts";
 import * as RuntimeLayer from "./orchestration-v2/runtimeLayer.ts";
+import * as ScheduledTaskAttachments from "./scheduledTasks/ScheduledTaskAttachments.ts";
 import * as ThreadViewers from "./orchestration-v2/ThreadViewers.ts";
 import * as WorkflowForge from "./workflows/WorkflowForge.ts";
 import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
@@ -672,6 +673,8 @@ const layerTaskFolders = TaskFolders.layer.pipe(
 );
 
 const layerOrchestrationV2Runtime = RuntimeLayer.layerProduction.pipe(
+  // Fork: "Send at…" attachments, read by ScheduledTaskService as an optional service.
+  Layer.provide(ScheduledTaskAttachments.layer),
   Layer.provide(
     WorkflowForge.layer.pipe(
       Layer.provide(layerIssueService),
