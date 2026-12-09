@@ -62,6 +62,7 @@ import type { ThreadListProvider } from "../../state/thread-list-environments";
 import type { ThreadMoveAvailability } from "./threadOrder";
 
 import { relativeTime } from "../../lib/time";
+import type { ScheduledSend } from "../../state/scheduled-sends";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import { m, type MessageResolver } from "../../i18n/messages";
 
@@ -389,6 +390,8 @@ export interface ThreadListV2ThreadListItem {
   readonly showTrailingDivider: boolean;
   /** Include queued state in item equality; outbox writes do not update thread shells. */
   readonly hasQueuedMessages: boolean;
+  /** Fork: when this thread's next scheduled message sends, or null. */
+  readonly scheduledSendAt: string | null;
   readonly reorderSupported: boolean;
   readonly canMoveUp: boolean;
   readonly canMoveDown: boolean;
@@ -399,6 +402,14 @@ export interface ThreadListV2PendingListItem {
   readonly key: string;
   readonly pendingTask: PendingNewTask;
   readonly showPendingDivider: boolean;
+  readonly showTrailingDivider: boolean;
+}
+
+/** Fork: a scheduled message that will start a new thread, listed beside the unsent drafts. */
+export interface ThreadListV2ScheduledSendListItem {
+  readonly type: "v2-scheduled-send";
+  readonly key: string;
+  readonly send: ScheduledSend;
   readonly showTrailingDivider: boolean;
 }
 
@@ -430,6 +441,7 @@ export interface ThreadListV2SettledShelfListItem {
 export type ThreadListV2ListItem =
   | ThreadListV2ThreadListItem
   | ThreadListV2PendingListItem
+  | ThreadListV2ScheduledSendListItem
   | ThreadListV2ProjectFolderListItem
   | ThreadListV2ProjectFolderMoreListItem
   | ThreadListV2WorkingShelfListItem
@@ -442,6 +454,7 @@ export function isThreadListV2ListItem(value: {
   return (
     value.type === "v2-thread" ||
     value.type === "v2-pending" ||
+    value.type === "v2-scheduled-send" ||
     value.type === "v2-project-folder" ||
     value.type === "v2-project-folder-more" ||
     value.type === "v2-working-shelf" ||
@@ -471,6 +484,7 @@ export function threadListV2ListItemsAreEqual(
         previous.snoozePresetMinute === item.snoozePresetMinute &&
         previous.showTrailingDivider === item.showTrailingDivider &&
         previous.hasQueuedMessages === item.hasQueuedMessages &&
+        previous.scheduledSendAt === item.scheduledSendAt &&
         previous.reorderSupported === item.reorderSupported &&
         previous.canMoveUp === item.canMoveUp &&
         previous.canMoveDown === item.canMoveDown
@@ -481,6 +495,13 @@ export function threadListV2ListItemsAreEqual(
         previous.key === item.key &&
         previous.pendingTask === item.pendingTask &&
         previous.showPendingDivider === item.showPendingDivider &&
+        previous.showTrailingDivider === item.showTrailingDivider
+      );
+    case "v2-scheduled-send":
+      return (
+        previous.type === "v2-scheduled-send" &&
+        previous.key === item.key &&
+        previous.send === item.send &&
         previous.showTrailingDivider === item.showTrailingDivider
       );
     case "v2-project-folder":
@@ -536,6 +557,8 @@ function resolveThreadListV2ItemTimeLabel(
 export function buildThreadListV2ListItems(input: {
   readonly items: ReadonlyArray<ThreadListV2Item>;
   readonly pendingTasks: ReadonlyArray<PendingNewTask>;
+  readonly scheduledNewThreadSends?: ReadonlyArray<ScheduledSend>;
+  readonly scheduledSendAtByThreadKey?: ReadonlyMap<string, string>;
   readonly projectFolders?: ThreadListV2Layout["projectFolders"];
   readonly workingCount?: number;
   readonly workingShelfExpanded?: boolean;
@@ -591,6 +614,9 @@ export function buildThreadListV2ListItems(input: {
       showTrailingDivider: false,
       hasQueuedMessages:
         queuedThreadKeys?.has(`${item.thread.environmentId}:${item.thread.id}`) === true,
+      scheduledSendAt:
+        input.scheduledSendAtByThreadKey?.get(`${item.thread.environmentId}:${item.thread.id}`) ??
+        null,
       reorderSupported,
       canMoveUp: move?.canMoveUp === true,
       canMoveDown: move?.canMoveDown === true,
@@ -603,6 +629,14 @@ export function buildThreadListV2ListItems(input: {
     showPendingDivider: index === 0,
     showTrailingDivider: false,
   }));
+  const scheduledItems = (input.scheduledNewThreadSends ?? []).map(
+    (send): ThreadListV2ListItem => ({
+      type: "v2-scheduled-send",
+      key: `v2-scheduled-send:${send.environmentId}:${send.id}`,
+      send,
+      showTrailingDivider: false,
+    }),
+  );
   const workingCount = input.workingCount ?? 0;
   const workingShelfHeaderIndex = input.workingShelfHeaderIndex ?? null;
   const snoozedCount = input.snoozedCount ?? 0;
@@ -615,6 +649,7 @@ export function buildThreadListV2ListItems(input: {
   const shelfDisabled = input.shelfPreferencesLoading === true;
   const result: ThreadListV2ListItem[] = [
     ...pendingItems,
+    ...scheduledItems,
     ...(input.projectFolders != null
       ? spliceProjectFolderListItems(threadItems, activeEnd, input.projectFolders, shelfDisabled)
       : threadItems.slice(0, activeEnd)),
@@ -650,7 +685,13 @@ export function buildThreadListV2ListItems(input: {
     result.push(...threadItems.slice(settledShelfHeaderIndex));
   }
   return result.map((entry, index) => {
-    if (entry.type !== "v2-thread" && entry.type !== "v2-pending") return entry;
+    if (
+      entry.type !== "v2-thread" &&
+      entry.type !== "v2-pending" &&
+      entry.type !== "v2-scheduled-send"
+    ) {
+      return entry;
+    }
     const next = result[index + 1];
     const showTrailingDivider =
       next?.type === "v2-thread" || (next?.type === "v2-pending" && !next.showPendingDivider);
@@ -692,6 +733,8 @@ export function buildThreadListV2Items(input: {
   readonly isListedSettled?: (thread: EnvironmentThreadShell) => boolean;
   /** Settled threads in scope that are not local (older settled threads not loaded). */
   readonly unloadedSettledCount?: number;
+  /** Fork: send times by `environmentId:threadId` for threads with a scheduled message. */
+  readonly scheduledSendAtByThreadKey?: ReadonlyMap<string, string>;
 }): ThreadListV2Layout {
   const now = input.now;
   const pending =
@@ -793,10 +836,27 @@ export function buildThreadListV2Items(input: {
           true,
         );
   const selectedThreadKey = input.selectedThreadKey ?? null;
+  // Fork: in folders, a parked thread with a scheduled message moves up under its project's
+  // active threads, so scheduled work sits above what is done.
+  const scheduledTimes = input.scheduledSendAtByThreadKey;
+  const scheduledKey = (thread: EnvironmentThreadShell) => `${thread.environmentId}:${thread.id}`;
+  const parkedScheduled =
+    projectFolders === null || scheduledTimes === undefined || scheduledTimes.size === 0
+      ? []
+      : [...partition.snoozedThreads, ...partition.settledThreads]
+          .filter((thread) => scheduledTimes.has(scheduledKey(thread)))
+          .sort((left, right) =>
+            (scheduledTimes.get(scheduledKey(left)) ?? "").localeCompare(
+              scheduledTimes.get(scheduledKey(right)) ?? "",
+            ),
+          );
+  const parked = new Set(parkedScheduled);
+  const unlessParked = (threads: ReadonlyArray<EnvironmentThreadShell>) =>
+    parked.size === 0 ? threads : threads.filter((thread) => !parked.has(thread));
   const shelves = deriveThreadListShelves({
     workingThreads: partition.workingThreads,
-    snoozedThreads: partition.snoozedThreads,
-    settledThreads: partition.settledThreads,
+    snoozedThreads: unlessParked(partition.snoozedThreads),
+    settledThreads: unlessParked(partition.settledThreads),
     workingShelfExpanded: input.workingShelfExpanded === true,
     snoozedShelfExpanded: input.snoozedShelfExpanded === true,
     settledShelfExpanded: input.settledShelfExpanded !== false,
@@ -825,7 +885,7 @@ export function buildThreadListV2Items(input: {
       ? null
       : buildProjectFolderSections({
           projectFolders,
-          activeThreads: orderedActive,
+          activeThreads: parked.size === 0 ? orderedActive : [...orderedActive, ...parkedScheduled],
           startIndex: items.length,
           selectedThreadKey,
         });

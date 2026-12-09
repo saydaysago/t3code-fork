@@ -46,6 +46,7 @@ import { themeColorWithAlpha } from "../../lib/mobileTheme";
 import { armAgentAwarenessLiveActivityForLocalWork } from "../agent-awareness/remoteRegistration";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import {
+  clearComposerDraftContent,
   getComposerDraftSnapshot,
   setComposerDraftText,
   composerContextImportsAtom,
@@ -462,16 +463,21 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     available:
       queuedEdit === null && props.serverConfig?.environment.capabilities.oneTimeSchedules === true,
     blockedReason:
-      draftAttachments.length > 0 || (draftContext?.records.length ?? 0) > 0
-        ? gt`Scheduled messages are text only. Remove the attachments and context, then try again.`
+      (draftContext?.records.length ?? 0) > 0
+        ? gt`Scheduled messages can't carry context. Remove it, then try again.`
         : props.isDraft && props.draftWorkspaceStrategy === null
           ? gt`Select a base branch before scheduling in New worktree mode.`
           : null,
     readPrompt: () => getComposerDraftSnapshot(composerDraftKey).text,
-    onScheduled: (prompt) => {
-      if (getComposerDraftSnapshot(composerDraftKey).text.trim() === prompt) {
-        onChangeDraftMessage("");
-      }
+    readAttachments: () => getComposerDraftSnapshot(composerDraftKey).attachments,
+    onScheduled: (prompt, attachments) => {
+      const draft = getComposerDraftSnapshot(composerDraftKey);
+      const sameFiles =
+        draft.attachments.length === attachments.length &&
+        draft.attachments.every((attachment, index) => attachment.id === attachments[index]?.id);
+      if (draft.text.trim() !== prompt || !sameFiles) return;
+      if (attachments.length === 0) onChangeDraftMessage("");
+      else clearComposerDraftContent(composerDraftKey);
     },
   });
   const scheduleSendMenu =

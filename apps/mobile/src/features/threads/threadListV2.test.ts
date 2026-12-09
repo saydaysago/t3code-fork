@@ -38,6 +38,7 @@ import {
 } from "@t3tools/contracts";
 import type { MenuAction } from "@react-native-menu/menu";
 import { describe, expect, it, vi } from "vite-plus/test";
+import type { ScheduledSend } from "../../state/scheduled-sends";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import { makeRawThreadShell, makeThreadShellFixture } from "../../test-fixtures";
 import { threadJumpTarget } from "../keyboard/threadKeyboardShortcuts";
@@ -1590,5 +1591,95 @@ describe("thread multi-select state and bulk action planning", () => {
       "queued",
       "legacy",
     ]);
+  });
+});
+
+describe("scheduled sends in the thread list", () => {
+  const projectId = ProjectId.make("project-1");
+  const active = makeThread({ id: ThreadId.make("active"), title: "Active", projectId });
+  const scheduled = makeThread({
+    id: ThreadId.make("scheduled"),
+    title: "Scheduled",
+    projectId,
+    settledOverride: "settled",
+  });
+  const done = makeThread({
+    id: ThreadId.make("done"),
+    title: "Done",
+    projectId,
+    settledOverride: "settled",
+  });
+  const folders = {
+    groups: [{ key: "folder", memberProjectRefs: [{ environmentId, projectId }] }],
+    collapsedKeys: new Set<string>(),
+    showAllKeys: new Set<string>(),
+  };
+  const times = new Map([[`${environmentId}:${scheduled.id}`, "2026-06-02T09:00:00.000Z"]]);
+
+  it("moves a done thread with a waiting send into its folder after the active threads", () => {
+    const layout = buildThreadListV2Items({
+      threads: [active, scheduled, done],
+      environmentId: null,
+      searchQuery: "",
+      now: NOW,
+      projectFolders: folders,
+      scheduledSendAtByThreadKey: times,
+    });
+    const ids = layout.items.map((item) => item.thread.id);
+    expect(ids.indexOf(active.id)).toBeLessThan(ids.indexOf(scheduled.id));
+    expect(layout.items.find((item) => item.thread.id === scheduled.id)?.variant).toBe("folder");
+    expect(layout.settledCount).toBe(1);
+    expect(ids.indexOf(done.id) === -1 || ids.indexOf(done.id) > ids.indexOf(scheduled.id)).toBe(
+      true,
+    );
+  });
+
+  it("leaves done threads on the shelf without folders", () => {
+    const layout = buildThreadListV2Items({
+      threads: [active, scheduled, done],
+      environmentId: null,
+      searchQuery: "",
+      now: NOW,
+      scheduledSendAtByThreadKey: times,
+    });
+    expect(layout.settledCount).toBe(2);
+  });
+
+  it("marks rows with their send time and lists new-thread sends after the drafts", () => {
+    const layout = buildThreadListV2Items({
+      threads: [active, scheduled],
+      environmentId: null,
+      searchQuery: "",
+      now: NOW,
+      projectFolders: folders,
+      scheduledSendAtByThreadKey: times,
+    });
+    const send = {
+      environmentId,
+      id: "task-1",
+      threadId: null,
+      projectId,
+      title: "Later",
+      prompt: "Later",
+      at: "2026-06-02T10:00:00.000Z",
+      attachmentCount: 1,
+    } as unknown as ScheduledSend;
+    const listItems = buildThreadListV2ListItems({
+      items: layout.items,
+      pendingTasks: [makePendingTask("draft")],
+      scheduledNewThreadSends: [send],
+      scheduledSendAtByThreadKey: times,
+      projectFolders: layout.projectFolders,
+    });
+    expect(listItems[0]?.type).toBe("v2-pending");
+    expect(listItems[1]).toMatchObject({ type: "v2-scheduled-send", send });
+    const row = listItems.find(
+      (item) => item.type === "v2-thread" && item.item.thread.id === scheduled.id,
+    );
+    expect(row).toMatchObject({ scheduledSendAt: "2026-06-02T09:00:00.000Z" });
+    const other = listItems.find(
+      (item) => item.type === "v2-thread" && item.item.thread.id === active.id,
+    );
+    expect(other).toMatchObject({ scheduledSendAt: null });
   });
 });
