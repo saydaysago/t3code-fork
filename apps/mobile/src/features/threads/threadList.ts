@@ -394,6 +394,8 @@ export interface ThreadListScheduledSendListItem {
   readonly type: "list-scheduled-send";
   readonly key: string;
   readonly send: ScheduledSend;
+  /** True when listed inside its project folder rather than beside the unsent drafts. */
+  readonly inFolder: boolean;
   readonly showTrailingDivider: boolean;
 }
 
@@ -494,6 +496,7 @@ export function threadListRowsAreEqual(
         previous.type === "list-scheduled-send" &&
         previous.key === item.key &&
         previous.send === item.send &&
+        previous.inFolder === item.inFolder &&
         previous.showTrailingDivider === item.showTrailingDivider
       );
     case "list-project-folder":
@@ -553,6 +556,8 @@ export function buildThreadListRowItems(input: {
   readonly scheduledNewThreadSends?: ReadonlyArray<ScheduledSend>;
   /** Fork: send times by `environmentId:threadId` for threads with a scheduled message. */
   readonly scheduledSendAtByThreadKey?: ReadonlyMap<string, string>;
+  /** Fork: the folder key of each `environmentId:projectId`, to list new-thread sends inside it. */
+  readonly folderKeyByProject?: ReadonlyMap<string, string>;
   readonly projectFolders?: ThreadListLayout["projectFolders"];
   readonly workingCount?: number;
   readonly workingShelfExpanded?: boolean;
@@ -632,14 +637,58 @@ export function buildThreadListRowItems(input: {
     showPendingDivider: index === 0,
     showTrailingDivider: false,
   }));
-  const scheduledItems = (input.scheduledNewThreadSends ?? []).map(
-    (send): ThreadListScheduledSendListItem => ({
-      type: "list-scheduled-send",
-      key: `list-scheduled-send:${send.environmentId}:${send.id}`,
-      send,
-      showTrailingDivider: false,
-    }),
+  // Fork: a new-thread send lists inside its project's folder, after the folder's threads; a
+  // collapsed folder hides it. Without a listed folder it sits beside the unsent drafts.
+  const scheduledItem = (
+    send: ScheduledSend,
+    inFolder: boolean,
+  ): ThreadListScheduledSendListItem => ({
+    type: "list-scheduled-send",
+    key: `list-scheduled-send:${send.environmentId}:${send.id}`,
+    send,
+    inFolder,
+    showTrailingDivider: false,
+  });
+  const listedFolders = new Map(
+    (input.projectFolders ?? []).map((folder) => [folder.key, folder.collapsed]),
   );
+  const sendsByFolder = new Map<string, ThreadListRowItem[]>();
+  const scheduledItems: ThreadListRowItem[] = [];
+  for (const send of input.scheduledNewThreadSends ?? []) {
+    const folderKey = input.folderKeyByProject?.get(`${send.environmentId}:${send.projectId}`);
+    const collapsed = folderKey === undefined ? undefined : listedFolders.get(folderKey);
+    if (folderKey === undefined || collapsed === undefined) {
+      scheduledItems.push(scheduledItem(send, false));
+    } else if (!collapsed) {
+      const list = sendsByFolder.get(folderKey) ?? [];
+      list.push(scheduledItem(send, true));
+      sendsByFolder.set(folderKey, list);
+    }
+  }
+  const withFolderSends = (
+    items: ReadonlyArray<ThreadListRowItem>,
+  ): ReadonlyArray<ThreadListRowItem> => {
+    if (sendsByFolder.size === 0) return items;
+    const out: ThreadListRowItem[] = [];
+    let openFolder: string | null = null;
+    const flush = () => {
+      if (openFolder !== null) out.push(...(sendsByFolder.get(openFolder) ?? []));
+      openFolder = null;
+    };
+    for (const entry of items) {
+      if (entry.type === "list-project-folder-more") {
+        flush();
+      } else if (entry.type === "list-project-folder") {
+        flush();
+        openFolder = entry.folderKey;
+      } else if (entry.type !== "list-thread") {
+        flush();
+      }
+      out.push(entry);
+    }
+    flush();
+    return out;
+  };
   const workingCount = input.workingCount ?? 0;
   const workingShelfHeaderIndex = input.workingShelfHeaderIndex ?? null;
   const snoozedCount = input.snoozedCount ?? 0;
@@ -668,12 +717,12 @@ export function buildThreadListRowItems(input: {
     ...pendingItems,
     ...scheduledItems,
     ...(folders != null
-      ? [
+      ? withFolderSends([
           ...section(0, pinnedEnd, ["pinned"]),
           ...spliceProjectFolderListItems(threadItems, activeEnd, folders, shelfDisabled).slice(
             pinnedEnd,
           ),
-        ]
+        ])
       : section(0, activeEnd, ["pinned", "active"])),
   ];
   if (workingShelfHeaderIndex !== null && workingCount > 0) {

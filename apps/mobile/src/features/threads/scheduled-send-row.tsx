@@ -14,8 +14,10 @@ import type { ScheduledSend } from "../../state/scheduled-sends";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {
-  THREAD_LIST_V2_ROW_CONTENT_CLASS_NAME,
-  THREAD_LIST_V2_ROW_DIVIDERS,
+  THREAD_LIST_FOLDER_ROW_CONTENT_CLASS_NAME,
+  THREAD_LIST_SIDEBAR_FOLDER_ROW_CONTENT_CLASS_NAME,
+  THREAD_LIST_ROW_CONTENT_CLASS_NAME,
+  THREAD_LIST_ROW_DIVIDERS,
   getThreadListRowAppearance,
   selectedThreadRowColors,
 } from "./thread-list-row-appearance";
@@ -111,6 +113,8 @@ export function useScheduledSendActions() {
 export const ThreadListScheduledSendRow = memo(function ThreadListScheduledSendRow(props: {
   readonly send: ScheduledSend;
   readonly pane?: "screen" | "sidebar";
+  /** Listed inside its project folder: one line, indented like the folder's threads. */
+  readonly inFolder?: boolean;
   readonly showTrailingDivider?: boolean;
 }) {
   const { send } = props;
@@ -119,6 +123,22 @@ export const ThreadListScheduledSendRow = memo(function ThreadListScheduledSendR
   const sidebarPane = props.pane === "sidebar";
   const rowAppearance = getThreadListRowAppearance(theme, sidebarPane, false);
   const openActions = useScheduledSendActions();
+  const folderContent = (
+    <View className="flex-row items-center gap-2">
+      <Text className={cn("flex-1 text-sm", rowAppearance.foregroundClassName)} numberOfLines={1}>
+        {send.title}
+      </Text>
+      {send.attachmentCount > 0 ? (
+        <SymbolView
+          name="doc"
+          size={11}
+          tintColorClassName={rowAppearance.tertiaryIconTintClassName}
+          type="monochrome"
+        />
+      ) : null}
+      <ScheduledSendBadge at={send.at} selected={false} />
+    </View>
+  );
   const content = (
     <View className="gap-1">
       <View className="flex-row items-center gap-2">
@@ -161,12 +181,23 @@ export const ThreadListScheduledSendRow = memo(function ThreadListScheduledSendR
       onPress={() => openActions(send)}
       style={rowAppearance.cardStyle}
     >
-      {sidebarPane ? (
+      {props.inFolder ? (
+        <View
+          className={cn(
+            "min-h-[38px] justify-center py-1.5",
+            sidebarPane
+              ? THREAD_LIST_SIDEBAR_FOLDER_ROW_CONTENT_CLASS_NAME
+              : THREAD_LIST_FOLDER_ROW_CONTENT_CLASS_NAME,
+          )}
+        >
+          {folderContent}
+        </View>
+      ) : sidebarPane ? (
         content
       ) : (
         <View>
-          <View className={THREAD_LIST_V2_ROW_CONTENT_CLASS_NAME}>{content}</View>
-          {THREAD_LIST_V2_ROW_DIVIDERS && props.showTrailingDivider !== false ? (
+          <View className={THREAD_LIST_ROW_CONTENT_CLASS_NAME}>{content}</View>
+          {THREAD_LIST_ROW_DIVIDERS && props.showTrailingDivider !== false ? (
             <View className="ml-5 h-px bg-border-subtle" />
           ) : null}
         </View>

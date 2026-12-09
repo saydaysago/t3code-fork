@@ -387,6 +387,15 @@ export function useThreadList(input: {
         (searchQuery.length === 0 || pendingTask.title.toLocaleLowerCase().includes(searchQuery)),
     );
   }, [input.projectRefs, input.searchQuery, input.pendingTasks, input.environmentId]);
+  const folderKeyByProject = useMemo(() => {
+    const byProject = new Map<string, string>();
+    for (const group of projectFolders?.groups ?? []) {
+      for (const ref of group.memberProjectRefs) {
+        byProject.set(`${ref.environmentId}:${ref.projectId}`, group.key);
+      }
+    }
+    return byProject;
+  }, [projectFolders]);
   const scheduledNewThreadSends = useMemo(() => {
     if (allScheduledNewThreadSends.length === 0) return allScheduledNewThreadSends;
     const scopedProjectKeys =
@@ -420,6 +429,7 @@ export function useThreadList(input: {
       pendingTasks,
       scheduledNewThreadSends,
       scheduledSendAtByThreadKey,
+      folderKeyByProject,
       projectFolders: layout.projectFolders,
       workingCount: layout.workingCount,
       workingShelfExpanded: input.workingShelfExpanded,
@@ -446,6 +456,7 @@ export function useThreadList(input: {
     pendingTasks,
     scheduledNewThreadSends,
     scheduledSendAtByThreadKey,
+    folderKeyByProject,
     input.workingShelfExpanded,
     input.snoozedShelfExpanded,
     input.settledShelfExpanded,
