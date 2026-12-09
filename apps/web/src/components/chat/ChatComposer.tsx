@@ -5454,11 +5454,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   composerSendHeld && "opacity-65",
                 )}
               >
-                <ScheduleSendDialog
-                  request={scheduleSendRequest}
-                  onClose={() => setScheduleSendRequest(null)}
-                  onScheduled={handleScheduledSend}
-                />
                 {previewFile && !speechInput.freezesEditor ? (
                   <ComposerFilePreviewDialog
                     file={previewFile}
@@ -5740,6 +5735,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           close={() => setAddingSecret(null)}
         />
       ) : null}
+      <ScheduleSendDialog
+        request={scheduleSendRequest}
+        onClose={() => setScheduleSendRequest(null)}
+        onScheduled={handleScheduledSend}
+      />
       {addProviderRequest ? (
         <Suspense fallback={null}>
           <LazyComposerAddProviderDialog
