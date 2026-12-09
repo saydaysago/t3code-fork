@@ -56,6 +56,34 @@ const scheduledSendsAtom = Atom.family((idsKey: string) => {
 
 const emptySendsAtom = Atom.make(EMPTY_ENTRIES);
 
+const EMPTY_SEND_TIMES: ReadonlyMap<string, string> = new Map();
+
+/** The soonest send time per thread key, for threads that have a send waiting. */
+function scheduledSendAtByThreadKey(
+  entries: ReadonlyArray<ScheduledSendEntry>,
+): ReadonlyMap<string, string> {
+  const byKey = new Map<string, string>();
+  for (const entry of entries) {
+    if (entry.task.threadId === null) continue;
+    const key = scopedThreadKey(scopeThreadRef(entry.environmentId, entry.task.threadId));
+    const current = byKey.get(key);
+    if (current === undefined || entry.task.nextRunAt < current) {
+      byKey.set(key, entry.task.nextRunAt);
+    }
+  }
+  return byKey.size === 0 ? EMPTY_SEND_TIMES : byKey;
+}
+
+/** Send times by thread key; the same map until the sends change, so rows stay put. */
+const scheduledSendTimesAtom = Atom.family((idsKey: string) =>
+  Atom.map(scheduledSendsAtom(idsKey), scheduledSendAtByThreadKey).pipe(
+    Atom.withLabel(`web-scheduled-send-times:${idsKey}`),
+  ),
+);
+
+const environmentIdsKey = (environmentIds: ReadonlyArray<EnvironmentId>) =>
+  environmentIds.toSorted().join("\n");
+
 /**
  * Every scheduled send on these environments, soonest first. Pass only environments that
  * support one-time tasks; older servers have no task subscription.
@@ -63,7 +91,14 @@ const emptySendsAtom = Atom.make(EMPTY_ENTRIES);
 export function useScheduledSends(
   environmentIds: ReadonlyArray<EnvironmentId>,
 ): ReadonlyArray<ScheduledSendEntry> {
-  return useAtomValue(scheduledSendsAtom(environmentIds.toSorted().join("\n")));
+  return useAtomValue(scheduledSendsAtom(environmentIdsKey(environmentIds)));
+}
+
+/** The soonest send time per thread key on these environments. */
+export function useScheduledSendTimes(
+  environmentIds: ReadonlyArray<EnvironmentId>,
+): ReadonlyMap<string, string> {
+  return useAtomValue(scheduledSendTimesAtom(environmentIdsKey(environmentIds)));
 }
 
 /** The sends waiting for one thread, soonest first. */
@@ -78,24 +113,6 @@ export function useThreadScheduledSends(
   );
   return sends.filter((entry) => entry.task.threadId === threadId);
 }
-
-/** The soonest send time per thread key, for threads that have a send waiting. */
-export function scheduledSendAtByThreadKey(
-  entries: ReadonlyArray<ScheduledSendEntry>,
-): ReadonlyMap<string, string> {
-  const byKey = new Map<string, string>();
-  for (const entry of entries) {
-    if (entry.task.threadId === null) continue;
-    const key = scopedThreadKey(scopeThreadRef(entry.environmentId, entry.task.threadId));
-    const current = byKey.get(key);
-    if (current === undefined || entry.task.nextRunAt < current) {
-      byKey.set(key, entry.task.nextRunAt);
-    }
-  }
-  return byKey;
-}
-
-const EMPTY_SEND_TIMES: ReadonlyMap<string, string> = new Map();
 
 /** Send times by thread key, provided by the sidebar for its rows. */
 export const ScheduledSendTimesContext =

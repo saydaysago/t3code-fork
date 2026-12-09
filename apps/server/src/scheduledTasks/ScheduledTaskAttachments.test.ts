@@ -41,6 +41,8 @@ const layerPlatform = Layer.mergeAll(NodeServices.layer).pipe(
   Layer.provideMerge(DocumentText.layer.pipe(Layer.provideMerge(NodeServices.layer))),
 );
 
+const layerStorage = SqlitePersistence.layerMemory.pipe(Layer.provideMerge(layerPlatform));
+
 const serviceLayer = (sent: Ref.Ref<ReadonlyArray<ChatAttachment> | null>) =>
   ScheduledTaskService.layer.pipe(
     Layer.provide(
@@ -135,7 +137,7 @@ it.effect("a scheduled send keeps its upload and sends its own copy each run", (
       assert.isFalse(NodeFS.existsSync(storedPath));
       assert.isTrue(NodeFS.existsSync(copyPath));
     }).pipe(Effect.provide(serviceLayer(sent)));
-  }).pipe(Effect.provide(SqlitePersistence.layerMemory), Effect.provide(layerPlatform)),
+  }).pipe(Effect.provide(layerStorage)),
 );
 
 it.effect("a save refuses files that are neither uploads nor the task's own", () =>
@@ -158,5 +160,5 @@ it.effect("a save refuses files that are neither uploads nor the task's own", ()
       assert.isUndefined(cleared.task.attachments);
       assert.isFalse(NodeFS.existsSync(storedPath));
     }).pipe(Effect.provide(serviceLayer(sent)));
-  }).pipe(Effect.provide(SqlitePersistence.layerMemory), Effect.provide(layerPlatform)),
+  }).pipe(Effect.provide(layerStorage)),
 );
