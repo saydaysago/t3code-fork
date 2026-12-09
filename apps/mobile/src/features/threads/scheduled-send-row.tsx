@@ -14,6 +14,8 @@ import type { ScheduledSend } from "../../state/scheduled-sends";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {
+  THREAD_LIST_V2_FOLDER_ROW_CONTENT_CLASS_NAME,
+  THREAD_LIST_V2_SIDEBAR_FOLDER_ROW_CONTENT_CLASS_NAME,
   THREAD_LIST_V2_ROW_CONTENT_CLASS_NAME,
   THREAD_LIST_V2_ROW_DIVIDERS,
   getThreadListV2RowAppearance,
@@ -111,6 +113,8 @@ export function useScheduledSendActions() {
 export const ThreadListV2ScheduledSendRow = memo(function ThreadListV2ScheduledSendRow(props: {
   readonly send: ScheduledSend;
   readonly pane?: "screen" | "sidebar";
+  /** Listed inside its project folder: one line, indented like the folder's threads. */
+  readonly inFolder?: boolean;
   readonly showTrailingDivider?: boolean;
 }) {
   const { send } = props;
@@ -119,6 +123,22 @@ export const ThreadListV2ScheduledSendRow = memo(function ThreadListV2ScheduledS
   const sidebarPane = props.pane === "sidebar";
   const rowAppearance = getThreadListV2RowAppearance(theme, sidebarPane, false);
   const openActions = useScheduledSendActions();
+  const folderContent = (
+    <View className="flex-row items-center gap-2">
+      <Text className={cn("flex-1 text-sm", rowAppearance.foregroundClassName)} numberOfLines={1}>
+        {send.title}
+      </Text>
+      {send.attachmentCount > 0 ? (
+        <SymbolView
+          name="doc"
+          size={11}
+          tintColorClassName={rowAppearance.tertiaryIconTintClassName}
+          type="monochrome"
+        />
+      ) : null}
+      <ScheduledSendBadge at={send.at} selected={false} />
+    </View>
+  );
   const content = (
     <View className="gap-1">
       <View className="flex-row items-center gap-2">
@@ -161,7 +181,18 @@ export const ThreadListV2ScheduledSendRow = memo(function ThreadListV2ScheduledS
       onPress={() => openActions(send)}
       style={rowAppearance.cardStyle}
     >
-      {sidebarPane ? (
+      {props.inFolder ? (
+        <View
+          className={cn(
+            "min-h-[38px] justify-center py-1.5",
+            sidebarPane
+              ? THREAD_LIST_V2_SIDEBAR_FOLDER_ROW_CONTENT_CLASS_NAME
+              : THREAD_LIST_V2_FOLDER_ROW_CONTENT_CLASS_NAME,
+          )}
+        >
+          {folderContent}
+        </View>
+      ) : sidebarPane ? (
         content
       ) : (
         <View>

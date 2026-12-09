@@ -1452,3 +1452,64 @@ describe("scheduled sends in the thread list", () => {
     expect(other).toMatchObject({ scheduledSendAt: null });
   });
 });
+
+describe("scheduled new-thread sends in project folders", () => {
+  const projectId = ProjectId.make("project-1");
+  const otherProjectId = ProjectId.make("project-2");
+  const active = makeThread({ id: ThreadId.make("active"), title: "Active", projectId });
+  const folders = {
+    groups: [{ key: "folder", memberProjectRefs: [{ environmentId, projectId }] }],
+    collapsedKeys: new Set<string>(),
+    showAllKeys: new Set<string>(),
+  };
+  const send = (id: string, project: ProjectId) =>
+    ({
+      environmentId,
+      id,
+      threadId: null,
+      projectId: project,
+      title: id,
+      prompt: id,
+      at: "2026-06-02T10:00:00.000Z",
+      attachmentCount: 0,
+    }) as unknown as ScheduledSend;
+  const folderKeyByProject = new Map([[`${environmentId}:${projectId}`, "folder"]]);
+
+  const listFor = (collapsed: boolean) => {
+    const projectFolders = {
+      ...folders,
+      collapsedKeys: new Set(collapsed ? ["folder"] : []),
+    };
+    const layout = buildThreadListV2Items({
+      threads: [active],
+      environmentId: null,
+      searchQuery: "",
+      now: NOW,
+      projectFolders,
+    });
+    return buildThreadListV2ListItems({
+      items: layout.items,
+      pendingTasks: [],
+      scheduledNewThreadSends: [send("in-folder", projectId), send("no-folder", otherProjectId)],
+      folderKeyByProject,
+      projectFolders: layout.projectFolders,
+    });
+  };
+
+  it("lists a send inside its folder after the folder's threads", () => {
+    const keys = listFor(false).map((item) => item.key);
+    const folderAt = keys.indexOf("v2-project-folder:folder");
+    const threadAt = keys.indexOf(`v2-thread:${environmentId}:${active.id}`);
+    const sendAt = keys.indexOf(`v2-scheduled-send:${environmentId}:in-folder`);
+    expect(folderAt).toBeGreaterThanOrEqual(0);
+    expect(threadAt).toBeGreaterThan(folderAt);
+    expect(sendAt).toBeGreaterThan(threadAt);
+    // A send whose project has no listed folder stays at the top.
+    expect(keys[0]).toBe(`v2-scheduled-send:${environmentId}:no-folder`);
+  });
+
+  it("hides a send in a collapsed folder", () => {
+    const keys = listFor(true).map((item) => item.key);
+    expect(keys).not.toContain(`v2-scheduled-send:${environmentId}:in-folder`);
+  });
+});

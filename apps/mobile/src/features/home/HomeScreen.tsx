@@ -634,6 +634,7 @@ export function HomeScreen(props: HomeScreenProps) {
         <ThreadListV2ScheduledSendRow
           send={item.send}
           pane={sidebarSurface ? "sidebar" : "screen"}
+          inFolder={item.inFolder}
           showTrailingDivider={item.showTrailingDivider}
         />
       );
