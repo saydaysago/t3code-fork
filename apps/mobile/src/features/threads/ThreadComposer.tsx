@@ -12,6 +12,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { clampFileAttachmentUploadBytes } from "@t3tools/client-runtime/state/attachments";
 import { pastedTextDisposition, replaceTextSelection } from "@t3tools/client-runtime/text-paste";
 import {
+  type OrchestrationV2ThreadLaunchWorkspaceStrategy,
   AuthOrchestrationOperateScope,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
@@ -135,6 +136,7 @@ const NO_MACHINES: ReadonlyArray<ComposerEnvironmentCandidate> = [];
 
 export interface ThreadComposerProps {
   readonly isDraft?: boolean;
+  readonly draftWorkspaceStrategy?: OrchestrationV2ThreadLaunchWorkspaceStrategy | null;
   readonly canOperateThread: boolean;
   readonly placeholder: string;
   /** The provider's predicted next prompt; a space typed into the empty composer inserts it. */
@@ -444,24 +446,27 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     undefined,
     props.selectedThread.projectId,
   );
-  // Fork: "Send at…" schedules the text draft into this thread.
+  // Fork: "Send at…" schedules the text draft (continues an existing thread, or starts a new one from a draft).
   const scheduleSend = useScheduleSend({
     thread: {
       environmentId: props.environmentId,
-      id: props.selectedThread.id,
+      id: props.isDraft ? null : props.selectedThread.id,
       projectId: props.selectedThread.projectId,
       modelSelection: props.selectedThread.modelSelection,
       runtimeMode: props.selectedThread.runtimeMode,
       interactionMode: props.selectedThread.interactionMode,
+      ...(props.isDraft
+        ? { workspaceStrategy: props.draftWorkspaceStrategy ?? { type: "root" } }
+        : {}),
     },
     available:
-      !props.isDraft &&
-      queuedEdit === null &&
-      props.serverConfig?.environment.capabilities.oneTimeSchedules === true,
+      queuedEdit === null && props.serverConfig?.environment.capabilities.oneTimeSchedules === true,
     blockedReason:
       draftAttachments.length > 0 || (draftContext?.records.length ?? 0) > 0
         ? gt`Scheduled messages are text only. Remove the attachments and context, then try again.`
-        : null,
+        : props.isDraft && props.draftWorkspaceStrategy === null
+          ? gt`Select a base branch before scheduling in New worktree mode.`
+          : null,
     readPrompt: () => getComposerDraftSnapshot(composerDraftKey).text,
     onScheduled: (prompt) => {
       if (getComposerDraftSnapshot(composerDraftKey).text.trim() === prompt) {
@@ -470,11 +475,11 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     },
   });
   const scheduleSendMenu =
-    !props.isDraft && queuedEdit === null
+    queuedEdit === null
       ? { menuAction: scheduleSend.menuAction, onMenuAction: scheduleSend.onMenuAction }
       : undefined;
   const composerMenu = useComposerCommandMenu({
-    onScheduleSend: props.isDraft ? undefined : scheduleSend.startPicker,
+    onScheduleSend: queuedEdit === null ? scheduleSend.startPicker : undefined,
     projects,
     draftMessage: draftMessage,
     ownerKey: composerDraftKey,

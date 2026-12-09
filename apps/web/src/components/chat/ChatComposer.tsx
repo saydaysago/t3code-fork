@@ -31,6 +31,7 @@ import {
   useQuestionAttachmentPreparation,
 } from "../../questionAttachments";
 import type {
+  OrchestrationV2ThreadLaunchWorkspaceStrategy,
   KeybindingCommand,
   AssistantCitation,
   ComposerContextId,
@@ -466,6 +467,7 @@ export interface ChatComposerProps {
   routeKind: "server" | "draft";
   routeThreadRef: ScopedThreadRef;
   draftId: DraftId | null;
+  draftScheduleWorkspaceStrategy?: OrchestrationV2ThreadLaunchWorkspaceStrategy | null;
   multipleModelSelections: ReadonlyArray<ModelSelection> | null;
   supportsMultipleModels: boolean;
   onMultipleModelSelectionsChange: React.Dispatch<
@@ -1700,20 +1702,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   };
   const saveComposerImageEditStable = useStableCallback(saveComposerImageEdit);
 
-  // Fork: "Send at…" schedules the text draft into this thread as a one-time task.
+  // Fork: "Send at…" schedules the text draft as a one-time task (continues an existing thread, or starts a new one from a draft).
   const [scheduleSendRequest, setScheduleSendRequest] = useState<ScheduleSendRequest | null>(null);
   const clearComposerContentForScheduleSend = useComposerDraftStore(
     (store) => store.clearComposerContent,
   );
   const openScheduleSend = () => {
-    if (!activeThread || routeKind !== "server") {
-      toastManager.add({
-        type: "info",
-        title: gt`Send the first message now`,
-        description: gt`Scheduling works in a thread that has started. Later messages can be scheduled.`,
-      });
-      return;
-    }
     if (
       composerImages.length > 0 ||
       composerFiles.length > 0 ||
@@ -1730,14 +1724,45 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     }
     const text = promptRef.current.trim();
     if (!text) return;
+    if (routeKind === "server" && activeThread) {
+      setScheduleSendRequest({
+        thread: {
+          environmentId: activeThread.environmentId,
+          id: activeThread.id,
+          projectId: activeThread.projectId,
+          modelSelection: selectedModelSelection,
+          runtimeMode,
+          interactionMode: activeThread.interactionMode,
+        },
+        prompt: text,
+      });
+      return;
+    }
+    if (!activeProjectId) {
+      toastManager.add({
+        type: "info",
+        title: gt`Select a project first`,
+        description: gt`Pick a project before scheduling a new thread.`,
+      });
+      return;
+    }
+    if (props.draftScheduleWorkspaceStrategy === null) {
+      toastManager.add({
+        type: "info",
+        title: gt`Select a base branch`,
+        description: gt`Select a base branch before scheduling in New worktree mode.`,
+      });
+      return;
+    }
     setScheduleSendRequest({
       thread: {
-        environmentId: activeThread.environmentId,
-        id: activeThread.id,
-        projectId: activeThread.projectId,
-        modelSelection: activeThread.modelSelection,
-        runtimeMode: activeThread.runtimeMode,
-        interactionMode: activeThread.interactionMode,
+        environmentId,
+        id: null,
+        projectId: activeProjectId,
+        modelSelection: selectedModelSelection,
+        runtimeMode,
+        interactionMode: activeThread?.interactionMode ?? "default",
+        workspaceStrategy: props.draftScheduleWorkspaceStrategy ?? { type: "root" },
       },
       prompt: text,
     });

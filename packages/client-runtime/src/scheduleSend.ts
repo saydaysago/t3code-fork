@@ -3,6 +3,7 @@ import type {
   EnvironmentId,
   ModelSelection,
   OrchestrationV2CreationSource,
+  OrchestrationV2ThreadLaunchWorkspaceStrategy,
   ProjectId,
   ProviderInteractionMode,
   RuntimeMode,
@@ -98,14 +99,17 @@ export function scheduleSendTitle(prompt: string): string {
 
 export interface ScheduleSendThread {
   readonly environmentId: EnvironmentId;
-  readonly id: ThreadId;
+  /** Null when scheduling from a new draft thread; the server starts a fresh thread at `at`. */
+  readonly id: ThreadId | null;
   readonly projectId: ProjectId;
   readonly modelSelection: ModelSelection;
   readonly runtimeMode: RuntimeMode;
   readonly interactionMode: ProviderInteractionMode;
+  /** Used when `id` is null; bound threads always run in their own workspace. */
+  readonly workspaceStrategy?: OrchestrationV2ThreadLaunchWorkspaceStrategy | undefined;
 }
 
-/** The scheduled-task save that sends `prompt` into `thread` once at `at`. */
+/** The scheduled-task save that sends `prompt` once at `at` (into `thread`, or a new thread if draft). */
 export function buildScheduleSendInput(input: {
   readonly thread: ScheduleSendThread;
   readonly prompt: string;
@@ -113,6 +117,7 @@ export function buildScheduleSendInput(input: {
   readonly creationSource: OrchestrationV2CreationSource;
 }): ScheduledTaskUpsertInput {
   const prompt = input.prompt.trim();
+  const isNewThread = input.thread.id === null;
   return {
     title: scheduleSendTitle(prompt),
     prompt,
@@ -120,9 +125,10 @@ export function buildScheduleSendInput(input: {
     schedule: { type: "once", runAt: input.at.toISOString() },
     projectId: input.thread.projectId,
     threadId: input.thread.id,
-    threadMode: "continue",
-    // A bound task sends into the thread's own workspace; the strategy only matters for new threads.
-    workspaceStrategy: { type: "root" },
+    threadMode: isNewThread ? "new_thread" : "continue",
+    workspaceStrategy: isNewThread
+      ? (input.thread.workspaceStrategy ?? { type: "root" })
+      : { type: "root" },
     modelSelection: input.thread.modelSelection,
     runtimeMode: input.thread.runtimeMode,
     interactionMode: input.thread.interactionMode,

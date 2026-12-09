@@ -101,6 +101,7 @@ import {
   type ResponseContextRecord,
   type ChatFileAttachment,
   type EnvironmentId,
+  type OrchestrationV2ThreadLaunchWorkspaceStrategy,
   type MessageId,
   type ModelSelection,
   type PreviewAnnotationPayload,
@@ -2707,6 +2708,31 @@ export default function ChatView(props: ChatViewProps) {
       ? (draftThread?.worktreeRepositories ?? rememberedWorktreeRepositories)
       : undefined,
   }).strategyRepositories;
+  // Fork: workspace strategy for scheduling a brand-new draft thread without sending a turn first.
+  const draftScheduleWorkspaceStrategy: OrchestrationV2ThreadLaunchWorkspaceStrategy | null =
+    routeKind !== "draft"
+      ? { type: "root" }
+      : sendEnvMode === "worktree" && !activeThread?.worktreePath
+        ? isGitRepo && !activeThreadBranch && !activeProjectIsScratch
+          ? null
+          : activeProjectIsScratch
+            ? { type: "root" }
+            : {
+                type: "worktree",
+                baseRef: isGitRepo ? activeThreadBranch! : "HEAD",
+                ...(startFromOrigin ? { startFromOrigin: true } : {}),
+                ...(worktreeRepositories ? { repositories: worktreeRepositories } : {}),
+              }
+        : activeThread?.worktreePath
+          ? {
+              type: "existing_worktree",
+              worktreePath: activeThread.worktreePath,
+              ...(activeThreadBranch ? { branch: activeThreadBranch } : {}),
+            }
+          : {
+              type: "root",
+              ...(activeThreadBranch ? { branch: activeThreadBranch } : {}),
+            };
   const localCheckoutBranchMismatch = isServerThread
     ? resolveLocalCheckoutBranchMismatch({
         effectiveEnvMode: envMode,
@@ -4337,6 +4363,7 @@ export default function ChatView(props: ChatViewProps) {
                                 routeKind={routeKind}
                                 routeThreadRef={routeThreadRef}
                                 draftId={draftId}
+                                draftScheduleWorkspaceStrategy={draftScheduleWorkspaceStrategy}
                                 activeThreadId={activeThreadId}
                                 activeThread={activeThread}
                                 activeThreadRuns={serverProjection?.runs ?? EMPTY_RUNS}
