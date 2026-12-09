@@ -202,6 +202,7 @@ function ScheduleSendDialogBody({
             {picks.map((pick) => (
               <Button
                 key={pick.id}
+                type="button"
                 variant="outline"
                 size="multiline"
                 className="justify-start"
@@ -223,6 +224,7 @@ function ScheduleSendDialogBody({
             className="flex flex-wrap items-center gap-2"
             onSubmit={(event) => {
               event.preventDefault();
+              event.stopPropagation();
               if (customAt) void schedule(customAt);
             }}
           >
@@ -242,10 +244,16 @@ function ScheduleSendDialogBody({
         </div>
       </DialogPanel>
       <DialogFooter>
-        <Button variant="outline" onClick={onClose} disabled={pending}>
+        <Button type="button" variant="outline" onClick={onClose} disabled={pending}>
           <T>Cancel</T>
         </Button>
-        <Button type="submit" form="schedule-send-form" disabled={pending || customAt === null}>
+        <Button
+          type="button"
+          disabled={pending || customAt === null}
+          onClick={() => {
+            if (customAt) void schedule(customAt);
+          }}
+        >
           {pending ? <T>Scheduling…</T> : <T>Schedule</T>}
         </Button>
       </DialogFooter>
