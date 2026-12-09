@@ -273,6 +273,13 @@ export function useComposerMenuItems({
           label: "/model",
           description: gt`Switch response model for this thread`,
         },
+        {
+          id: "slash:schedule",
+          type: "slash-command",
+          command: "schedule",
+          label: "/schedule",
+          description: gt`Send this message later, at a time you pick`,
+        },
         ...(sideChatAvailable
           ? ([
               {
