@@ -131,6 +131,7 @@ import {
   type BulkThreadListHandlers,
 } from "../threads/ThreadListSelectionBar";
 import { ThreadListV2ScheduledSendRow } from "../threads/scheduled-send-row";
+import { scheduledNewThreadSendsAtom, scheduledSendTimesAtom } from "../../state/scheduled-sends";
 
 interface HomeScreenProps {
   /** Whether this list is the one on screen; see `useHomeRouteVisible`. */
@@ -514,12 +515,17 @@ export function HomeScreen(props: HomeScreenProps) {
     useThreadListV2SnoozePresets(snoozePresetsByEnvironmentId, now);
   const resolveProviderInstance = useThreadRowProviderInstanceResolver(providersByEnvironmentId);
   const pendingOrder = usePendingThreadOrder();
+  // Fork: "Send at…" messages waiting, for row badges and the new-thread rows.
+  const scheduledSendAtByThreadKey = useAtomValue(scheduledSendTimesAtom);
+  const scheduledNewThreadSends = useAtomValue(scheduledNewThreadSendsAtom);
   const {
     layout: threadListV2Layout,
     items: threadListV2Items,
     contentOnlyThreadKeys,
     olderSettledShelf,
   } = useThreadListV2({
+    scheduledSendAtByThreadKey,
+    scheduledNewThreadSends,
     threads: props.threads,
     pendingTasks: props.pendingTasks,
     environmentId: props.selectedEnvironmentId,

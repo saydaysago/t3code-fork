@@ -115,6 +115,7 @@ import { useThreadSearchHistory } from "../home/useThreadSearchHistory";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { useThreadListSelection } from "./ThreadListSelectionBar";
 import { ThreadListV2ScheduledSendRow } from "./scheduled-send-row";
+import { scheduledNewThreadSendsAtom, scheduledSendTimesAtom } from "../../state/scheduled-sends";
 
 type SidebarListItem =
   | ThreadListV2ListItem
@@ -363,12 +364,17 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     useThreadListV2SnoozePresets(snoozePresetsByEnvironmentId, now);
   const resolveProviderInstance = useThreadRowProviderInstanceResolver(providersByEnvironmentId);
   const pendingOrder = usePendingThreadOrder();
+  // Fork: "Send at…" messages waiting, for row badges and the new-thread rows.
+  const scheduledSendAtByThreadKey = useAtomValue(scheduledSendTimesAtom);
+  const scheduledNewThreadSends = useAtomValue(scheduledNewThreadSendsAtom);
   const {
     layout: threadListV2Layout,
     items: threadListV2Items,
     contentOnlyThreadKeys,
     olderSettledShelf,
   } = useThreadListV2({
+    scheduledSendAtByThreadKey,
+    scheduledNewThreadSends,
     threads: launchingThreads,
     pendingTasks,
     environmentId: options.selectedEnvironmentId,
