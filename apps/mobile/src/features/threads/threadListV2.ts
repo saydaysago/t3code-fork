@@ -410,6 +410,8 @@ export interface ThreadListV2ScheduledSendListItem {
   readonly type: "v2-scheduled-send";
   readonly key: string;
   readonly send: ScheduledSend;
+  /** True when listed inside its project folder rather than beside the unsent drafts. */
+  readonly inFolder: boolean;
   readonly showTrailingDivider: boolean;
 }
 
@@ -502,6 +504,7 @@ export function threadListV2ListItemsAreEqual(
         previous.type === "v2-scheduled-send" &&
         previous.key === item.key &&
         previous.send === item.send &&
+        previous.inFolder === item.inFolder &&
         previous.showTrailingDivider === item.showTrailingDivider
       );
     case "v2-project-folder":
@@ -559,6 +562,8 @@ export function buildThreadListV2ListItems(input: {
   readonly pendingTasks: ReadonlyArray<PendingNewTask>;
   readonly scheduledNewThreadSends?: ReadonlyArray<ScheduledSend>;
   readonly scheduledSendAtByThreadKey?: ReadonlyMap<string, string>;
+  /** Fork: the folder key of each `environmentId:projectId`, to list new-thread sends inside it. */
+  readonly folderKeyByProject?: ReadonlyMap<string, string>;
   readonly projectFolders?: ThreadListV2Layout["projectFolders"];
   readonly workingCount?: number;
   readonly workingShelfExpanded?: boolean;
@@ -629,14 +634,55 @@ export function buildThreadListV2ListItems(input: {
     showPendingDivider: index === 0,
     showTrailingDivider: false,
   }));
-  const scheduledItems = (input.scheduledNewThreadSends ?? []).map(
-    (send): ThreadListV2ListItem => ({
-      type: "v2-scheduled-send",
-      key: `v2-scheduled-send:${send.environmentId}:${send.id}`,
-      send,
-      showTrailingDivider: false,
-    }),
+  // Fork: a new-thread send lists inside its project's folder, after the folder's threads; a
+  // collapsed folder hides it. Without a listed folder it sits beside the unsent drafts.
+  const scheduledItem = (send: ScheduledSend, inFolder: boolean): ThreadListV2ListItem => ({
+    type: "v2-scheduled-send",
+    key: `v2-scheduled-send:${send.environmentId}:${send.id}`,
+    send,
+    inFolder,
+    showTrailingDivider: false,
+  });
+  const listedFolders = new Map(
+    (input.projectFolders ?? []).map((folder) => [folder.key, folder.collapsed]),
   );
+  const sendsByFolder = new Map<string, ThreadListV2ListItem[]>();
+  const scheduledItems: ThreadListV2ListItem[] = [];
+  for (const send of input.scheduledNewThreadSends ?? []) {
+    const folderKey = input.folderKeyByProject?.get(`${send.environmentId}:${send.projectId}`);
+    const collapsed = folderKey === undefined ? undefined : listedFolders.get(folderKey);
+    if (folderKey === undefined || collapsed === undefined) {
+      scheduledItems.push(scheduledItem(send, false));
+    } else if (!collapsed) {
+      const list = sendsByFolder.get(folderKey) ?? [];
+      list.push(scheduledItem(send, true));
+      sendsByFolder.set(folderKey, list);
+    }
+  }
+  const withFolderSends = (
+    items: ReadonlyArray<ThreadListV2ListItem>,
+  ): ReadonlyArray<ThreadListV2ListItem> => {
+    if (sendsByFolder.size === 0) return items;
+    const out: ThreadListV2ListItem[] = [];
+    let openFolder: string | null = null;
+    const flush = () => {
+      if (openFolder !== null) out.push(...(sendsByFolder.get(openFolder) ?? []));
+      openFolder = null;
+    };
+    for (const entry of items) {
+      if (entry.type === "v2-project-folder-more") {
+        flush();
+      } else if (entry.type === "v2-project-folder") {
+        flush();
+        openFolder = entry.folderKey;
+      } else if (entry.type !== "v2-thread") {
+        flush();
+      }
+      out.push(entry);
+    }
+    flush();
+    return out;
+  };
   const workingCount = input.workingCount ?? 0;
   const workingShelfHeaderIndex = input.workingShelfHeaderIndex ?? null;
   const snoozedCount = input.snoozedCount ?? 0;
@@ -651,7 +697,9 @@ export function buildThreadListV2ListItems(input: {
     ...pendingItems,
     ...scheduledItems,
     ...(input.projectFolders != null
-      ? spliceProjectFolderListItems(threadItems, activeEnd, input.projectFolders, shelfDisabled)
+      ? withFolderSends(
+          spliceProjectFolderListItems(threadItems, activeEnd, input.projectFolders, shelfDisabled),
+        )
       : threadItems.slice(0, activeEnd)),
   ];
   if (workingShelfHeaderIndex !== null && workingCount > 0) {
