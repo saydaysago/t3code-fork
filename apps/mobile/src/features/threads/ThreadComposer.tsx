@@ -128,6 +128,8 @@ import {
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
 import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPresentation";
 import type { ExistingThreadSettingsRouteParams } from "./ThreadSettingsSheet";
+import { useScheduleSend } from "./useScheduleSend";
+import type { MenuAction } from "@react-native-menu/menu";
 import { perfProbe } from "../development/perf-probe-hooks";
 import {
   useThreadSettingsSheetPresentation,
@@ -223,6 +225,11 @@ function SendActionButton(props: {
   readonly presentation: ComposerSendPresentation;
   readonly disabled: boolean;
   readonly onSend: (followUp?: ActiveTurnComposerAction) => void;
+  /** Fork: the long-press "Send at…" entry and its handler. */
+  readonly scheduleSend?: {
+    readonly menuAction: MenuAction;
+    readonly onMenuAction: (id: string) => boolean;
+  };
 }) {
   const { presentation } = props;
   const gt = useGT();
@@ -237,25 +244,32 @@ function SendActionButton(props: {
       onPress={() => props.onSend()}
     />
   );
-  if (!presentation.offersFollowUpChoice || presentation.action === null || props.disabled) {
-    return button;
-  }
-  const actions = [presentation.action, presentation.alternate].filter(
-    (action): action is ActiveTurnComposerAction => action !== null,
-  );
+  if (props.disabled) return button;
+  const actions =
+    presentation.offersFollowUpChoice && presentation.action !== null
+      ? [presentation.action, presentation.alternate].filter(
+          (action): action is ActiveTurnComposerAction => action !== null,
+        )
+      : [];
+  const scheduleSend = props.scheduleSend;
+  if (actions.length === 0 && scheduleSend === undefined) return button;
   return (
     <Menu
       accessibilityLabel={gt`Choose how to send this message`}
       shouldOpenOnLongPress
-      actions={actions.map((action) => ({
-        id: action,
-        title: m(FOLLOW_UP_ACTION_LABEL[action]),
-        subtitle: m(FOLLOW_UP_ACTION_SUBTITLE[action]),
-        state: action === presentation.action ? ("on" as const) : ("off" as const),
-      }))}
-      onPressAction={({ nativeEvent }) =>
-        props.onSend(nativeEvent.event as ActiveTurnComposerAction)
-      }
+      actions={[
+        ...actions.map((action) => ({
+          id: action,
+          title: m(FOLLOW_UP_ACTION_LABEL[action]),
+          subtitle: m(FOLLOW_UP_ACTION_SUBTITLE[action]),
+          state: action === presentation.action ? ("on" as const) : ("off" as const),
+        })),
+        ...(scheduleSend ? [scheduleSend.menuAction] : []),
+      ]}
+      onPressAction={({ nativeEvent }) => {
+        if (scheduleSend?.onMenuAction(nativeEvent.event)) return;
+        props.onSend(nativeEvent.event as ActiveTurnComposerAction);
+      }}
     >
       {button}
     </Menu>
@@ -436,7 +450,37 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     undefined,
     props.selectedThread.projectId,
   );
+  // Fork: "Send at…" schedules the text draft into this thread.
+  const scheduleSend = useScheduleSend({
+    thread: {
+      environmentId: props.environmentId,
+      id: props.selectedThread.id,
+      projectId: props.selectedThread.projectId,
+      modelSelection: props.selectedThread.modelSelection,
+      runtimeMode: props.selectedThread.runtimeMode,
+      interactionMode: props.selectedThread.interactionMode,
+    },
+    available:
+      !props.isDraft &&
+      queuedEdit === null &&
+      props.serverConfig?.environment.capabilities.oneTimeSchedules === true,
+    blockedReason:
+      draftAttachments.length > 0 || (draftContext?.records.length ?? 0) > 0
+        ? gt`Scheduled messages are text only. Remove the attachments and context, then try again.`
+        : null,
+    readPrompt: () => getComposerDraftSnapshot(composerDraftKey).text,
+    onScheduled: (prompt) => {
+      if (getComposerDraftSnapshot(composerDraftKey).text.trim() === prompt) {
+        onChangeDraftMessage("");
+      }
+    },
+  });
+  const scheduleSendMenu =
+    !props.isDraft && queuedEdit === null
+      ? { menuAction: scheduleSend.menuAction, onMenuAction: scheduleSend.onMenuAction }
+      : undefined;
   const composerMenu = useComposerCommandMenu({
+    onScheduleSend: props.isDraft ? undefined : scheduleSend.startPicker,
     projects,
     draftMessage: draftMessage,
     ownerKey: composerDraftKey,
@@ -782,6 +826,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         style={{ maxWidth: props.contentMaxWidth }}
       >
         {props.draftControls}
+        {scheduleSend.pickerElement}
         {!isSubmissionLocked &&
         composerMenu.trigger &&
         (composerMenu.items.length > 0 || composerMenu.trigger.kind === "pull-request") ? (
@@ -1105,6 +1150,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                     presentation={sendPresentation}
                     disabled={!canSend}
                     onSend={handleSend}
+                    scheduleSend={scheduleSendMenu}
                   />
                 )}
               </View>
@@ -1176,6 +1222,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                       presentation={sendPresentation}
                       disabled={!canSend}
                       onSend={handleSend}
+                      scheduleSend={scheduleSendMenu}
                     />
                   ) : null}
                 </View>
