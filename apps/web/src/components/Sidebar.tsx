@@ -156,8 +156,8 @@ import { useLocalStorage } from "../hooks/useLocalStorage";
 import { useNowMinute } from "../hooks/useNowMinute";
 import {
   ScheduledSendTimesContext,
-  scheduledSendAtByThreadKey as indexScheduledSendsByThreadKey,
   useScheduledSends,
+  useScheduledSendTimes,
   type ScheduledSendEntry,
 } from "../state/scheduledSends";
 import { ScheduledSendDialog } from "./chat/ScheduledSendDialog";
@@ -1045,10 +1045,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   } = useSidebarLookups();
   // Fork: "Send at…" messages waiting on each environment that supports one-time tasks.
   const scheduledSendEnvironmentIds = [...serverConfigs]
-    .filter(([, config]) => config.environment.capabilities.oneTimeSchedules === true)
+    .filter(([, config]) => config.environment?.capabilities.oneTimeSchedules === true)
     .map(([environmentId]) => environmentId);
   const scheduledSends = useScheduledSends(scheduledSendEnvironmentIds);
-  const scheduledSendAtByKey = indexScheduledSendsByThreadKey(scheduledSends);
+  const scheduledSendAtByKey = useScheduledSendTimes(scheduledSendEnvironmentIds);
   const scheduledNewThreadSends = scheduledSends.filter((entry) => entry.task.threadId === null);
   const [openScheduledSend, setOpenScheduledSend] = useState<ScheduledSendEntry | null>(null);
   const delegatedUnderParent = useDelegatedUnderParent();
