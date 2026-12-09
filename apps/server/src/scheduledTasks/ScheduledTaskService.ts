@@ -1,4 +1,5 @@
 import {
+  type ChatAttachment,
   CommandId,
   MessageId,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
@@ -55,6 +56,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import * as ScheduledTaskAttachments from "./ScheduledTaskAttachments.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as Metrics from "../observability/Metrics.ts";
@@ -561,6 +563,22 @@ export const layer = Layer.effect(
     const readWebhookOrigin = yield* ScheduledTaskWebhookOrigin;
     const managedPolicy = yield* ManagedPolicy.ManagedPolicy;
     const processRunner = yield* Effect.serviceOption(ProcessRunner.ProcessRunner);
+    // Fork: "Send at…" attachments. Optional, so builds of this service without the store,
+    // such as upstream tests, keep working and refuse attachments.
+    const attachmentStore = Option.getOrUndefined(
+      yield* Effect.serviceOption(ScheduledTaskAttachments.ScheduledTaskAttachmentStore),
+    );
+    const attachmentError = (
+      taskId: ScheduledTaskId | undefined,
+      cause: ScheduledTaskAttachments.ScheduledTaskAttachmentError,
+    ) => taskError(cause.message, { ...(taskId === undefined ? {} : { taskId }), cause });
+    const withStoredAttachments = (
+      task: ScheduledTask,
+      attachments: ReadonlyArray<ChatAttachment> | undefined,
+    ): ScheduledTask =>
+      attachments === undefined || attachments.length === 0 ? task : { ...task, attachments };
+    // Tasks deleted by any path leave their files; this removes them.
+    const pruneAttachments = attachmentStore?.prune() ?? Effect.void;
     // Scratch, and a plain folder holding no repository, cannot hold a worktree; a plain
     // folder that holds repositories gets a task folder, as a hand-started thread does.
     // Checked at fire time too: rows saved before this fallback, or whose folder has
@@ -653,9 +671,20 @@ export const layer = Layer.effect(
     const listRows = Effect.fn("ScheduledTaskService.listRows")(function* () {
       const rows = yield* selectAllRows();
       const origin = yield* readWebhookOrigin;
+      const attachmentsByTask =
+        attachmentStore === undefined
+          ? new Map<string, ReadonlyArray<ChatAttachment>>()
+          : yield* attachmentStore
+              .readAll()
+              .pipe(Effect.mapError((cause) => attachmentError(undefined, cause)));
       return yield* Effect.forEach(
         rows,
-        (row) => decodeRow(row, origin).pipe(Effect.map(withPolicy)),
+        (row) =>
+          decodeRow(row, origin).pipe(
+            Effect.map((task) =>
+              withPolicy(withStoredAttachments(task, attachmentsByTask.get(task.id))),
+            ),
+          ),
         { concurrency: 1 },
       );
     });
@@ -704,8 +733,15 @@ export const layer = Layer.effect(
       );
       const row = rows[0];
       if (row === undefined) return null;
+      const task = yield* decodeRow(row, yield* readWebhookOrigin);
+      const attachments =
+        attachmentStore === undefined
+          ? []
+          : yield* attachmentStore
+              .read(id)
+              .pipe(Effect.mapError((cause) => attachmentError(id, cause)));
       return {
-        task: withPolicy(yield* decodeRow(row, yield* readWebhookOrigin)),
+        task: withPolicy(withStoredAttachments(task, attachments)),
         pendingMessageId: row.pending_outcome_message_id,
       };
     });
@@ -1237,6 +1273,7 @@ export const layer = Layer.effect(
               AND julianday(last_run_at) >= julianday(json_extract(schedule_json, '$.runAt'))
             RETURNING task_id
           `;
+          if (removed.length > 0) yield* pruneAttachments;
           if (cleared || unqueued || removed.length > 0) yield* notifyChanged;
           return yield* finished;
         }
@@ -1525,6 +1562,14 @@ export const layer = Layer.effect(
         const commandId = CommandId.make(`scheduled-task:${fireKey}`);
         const messageId = MessageId.make(`scheduled-task-message:${fireKey}`);
         const prompt = webhook?.prompt ?? active.prompt;
+        // Fork: each run sends its own copies of the task's files, named after the message.
+        const runAttachments = Effect.fnUntraced(function* (owner: string) {
+          const stored = active.attachments ?? [];
+          if (stored.length === 0 || attachmentStore === undefined) {
+            return [] as ReadonlyArray<ChatAttachment>;
+          }
+          return yield* attachmentStore.copyForMessage({ owner, messageId, attachments: stored });
+        });
         const threadMode = scheduledTaskThreadMode(active);
 
         const boundThreadId = active.threadId === null ? null : ThreadId.make(active.threadId);
@@ -1537,6 +1582,7 @@ export const layer = Layer.effect(
           threadId: ThreadId,
           projectId: ProjectId,
           retries: number,
+          attachments: ReadonlyArray<ChatAttachment>,
         ): ReturnType<typeof threadManagement.sendToThread> =>
           threadManagement
             .sendToThread({
@@ -1546,7 +1592,7 @@ export const layer = Layer.effect(
               messageId,
               scheduledTaskId: active.id,
               text: prompt,
-              attachments: [],
+              attachments,
               mode: boundMode,
               ...(threadMode === "fresh_session" ? { freshContext: true } : {}),
               createdBy: active.createdBy,
@@ -1562,18 +1608,22 @@ export const layer = Layer.effect(
                         Effect.flatMap((shell) =>
                           shell === null || shell.projectId === projectId
                             ? Effect.fail(error)
-                            : sendBound(threadId, shell.projectId, retries - 1),
+                            : sendBound(threadId, shell.projectId, retries - 1, attachments),
                         ),
                       ),
               }),
             );
 
         // Capture defects and interrupts too so dispatch failures still reach markCompleted.
+        const boundThreadId = active.threadId === null ? null : ThreadId.make(active.threadId);
         const result =
           boundThreadId === null
             ? yield* Effect.exit(
-                resolveWorkspaceStrategy(active.projectId, active.workspaceStrategy).pipe(
-                  Effect.flatMap((workspaceStrategy) =>
+                Effect.all([
+                  resolveWorkspaceStrategy(active.projectId, active.workspaceStrategy),
+                  runAttachments("scheduled-run"),
+                ]).pipe(
+                  Effect.flatMap(([workspaceStrategy, attachments]) =>
                     threadLaunch.launch({
                       commandId,
                       projectId: active.projectId,
@@ -1587,7 +1637,7 @@ export const layer = Layer.effect(
                         messageId,
                         scheduledTaskId: active.id,
                         text: prompt,
-                        attachments: [],
+                        attachments,
                       },
                       createdBy: active.createdBy,
                       creationSource: active.creationSource,
@@ -1603,7 +1653,10 @@ export const layer = Layer.effect(
             : yield* Effect.exit(
                 // The stored selection only seeds fresh threads. A bound run
                 // follows the thread's current provider, so it passes none.
-                sendBound(boundThreadId, active.projectId, 2).pipe(
+                runAttachments(boundThreadId).pipe(
+                  Effect.flatMap((attachments) =>
+                    sendBound(boundThreadId, active.projectId, 2, attachments),
+                  ),
                   Effect.map((sent) => ({
                     threadId: boundThreadId,
                     queued: sent.delivery === "queued",
@@ -2198,6 +2251,23 @@ export const layer = Layer.effect(
         runCount: existingTask?.runCount ?? 0,
         ...(gateScript == null ? {} : { gateScript }),
       };
+      // Fork: claim uploads before the row is written, and release them if the save fails.
+      const storedAttachments = existingTask?.attachments ?? [];
+      if (
+        attachmentStore === undefined &&
+        input.attachments !== undefined &&
+        input.attachments.length > 0
+      ) {
+        return yield* taskError("This server cannot store attachments for scheduled tasks.", {
+          taskId: id,
+        });
+      }
+      const claimed =
+        attachmentStore === undefined || input.attachments === undefined
+          ? null
+          : yield* attachmentStore
+              .claim({ attachments: input.attachments, stored: storedAttachments })
+              .pipe(Effect.mapError((cause) => attachmentError(id, cause)));
       yield* saveTask(
         task,
         input.requireExisting === true,
@@ -2205,7 +2275,15 @@ export const layer = Layer.effect(
         scheduleUnchanged ? existingTask.schedule : null,
         threadId === null && input.unbindThread === true ? (existingTask?.threadId ?? null) : null,
         webhook,
-      );
+      ).pipe(Effect.tapError(() => claimed?.release ?? Effect.void));
+      if (attachmentStore !== undefined && claimed !== null) {
+        yield* attachmentStore
+          .commit({ taskId: id, attachments: claimed.attachments, previous: storedAttachments })
+          .pipe(
+            Effect.tapError(() => claimed.release),
+            Effect.mapError((cause) => attachmentError(id, cause)),
+          );
+      }
       yield* notifyChanged;
       return { task: (yield* findTask(id)) ?? task };
     });
@@ -2294,6 +2372,7 @@ export const layer = Layer.effect(
     const deleteTask: ScheduledTaskService["Service"]["delete"] = (input) =>
       deleteRow(input.id).pipe(
         Effect.andThen(forgetWebhookTask(input.id)),
+        Effect.andThen(pruneAttachments),
         Effect.andThen(notifyChanged),
         Effect.as({ id: input.id }),
       );
@@ -2323,6 +2402,7 @@ export const layer = Layer.effect(
       yield* Effect.forEach(removed, ({ task_id }) => forgetWebhookTask(task_id), {
         discard: true,
       });
+      if (removed.length > 0) yield* pruneAttachments;
       if (removed.length > 0) yield* notifyChanged;
     });
 
