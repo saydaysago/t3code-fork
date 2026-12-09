@@ -23,13 +23,12 @@ import {
 } from "@t3tools/client-runtime/state/thread-list";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
-import { useAtomValue } from "@effect/atom-react";
 import { useLocale, useMessages } from "gt-react-native";
 import { useMemo, useState, useSyncExternalStore } from "react";
 
 import { scopedProjectKey, scopedThreadKey } from "../../lib/scopedEntities";
 import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "../../state/olderSettledShelf";
-import { scheduledNewThreadSendsAtom, scheduledSendTimesAtom } from "../../state/scheduled-sends";
+import type { ScheduledSend } from "../../state/scheduled-sends";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import { resolveThreadListSnoozePresetsByEnvironment } from "./threadList";
 import { computeThreadMoveAvailability } from "./threadOrder";
@@ -188,6 +187,10 @@ export function useThreadList(input: {
   readonly snoozedShelfExpanded: boolean;
   readonly settledShelfExpanded: boolean;
   readonly selectedThreadKey: string | null;
+  /** Fork: send times by `environmentId:threadId`, from `scheduledSendTimesAtom`. */
+  readonly scheduledSendAtByThreadKey?: ReadonlyMap<string, string>;
+  /** Fork: sends that start a new thread, from `scheduledNewThreadSendsAtom`. */
+  readonly scheduledNewThreadSends?: ReadonlyArray<ScheduledSend>;
 }) {
   // Rows hold resolved text, so two builds of an unchanged row compare equal; a language switch rebuilds them.
   const messages = useMessages();
@@ -287,8 +290,8 @@ export function useThreadList(input: {
   });
   const { isListed, unloadedCount } = olderSettledShelf;
   // Fork: threads with a "Send at…" message waiting, and sends that start a new thread.
-  const scheduledSendAtByThreadKey = useAtomValue(scheduledSendTimesAtom);
-  const allScheduledNewThreadSends = useAtomValue(scheduledNewThreadSendsAtom);
+  const scheduledSendAtByThreadKey = input.scheduledSendAtByThreadKey ?? NO_SCHEDULED_TIMES;
+  const allScheduledNewThreadSends = input.scheduledNewThreadSends ?? NO_SCHEDULED_SENDS;
   const layout = useMemo(
     () =>
       buildThreadListItems({
