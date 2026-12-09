@@ -57,6 +57,7 @@ import {
   type NativeLayoutMetrics,
 } from "../../lib/reserved-regions";
 import type {
+  OrchestrationV2ThreadLaunchWorkspaceStrategy,
   EnvironmentId,
   MessageId,
   RuntimeRequestId,
@@ -277,6 +278,7 @@ export interface ThreadDetailScreenProps {
     readonly editorRef: React.RefObject<ComposerEditorHandle | null>;
     readonly sendBlockedReason: string | null;
     readonly interactionLocked: boolean;
+    readonly workspaceStrategy?: OrchestrationV2ThreadLaunchWorkspaceStrategy | null;
   };
   readonly worktreeSetup?: WorktreeSetupCardProps | null;
   readonly canOperateThread: boolean;
@@ -2265,6 +2267,7 @@ function ThreadDetailBody(
                     <>
                       <ThreadComposer
                         isDraft={Boolean(props.draftMode)}
+                        draftWorkspaceStrategy={props.draftMode?.workspaceStrategy}
                         canOperateThread={props.canOperateThread}
                         reportedModelSelection={reportedModelSelection}
                         editorRef={composerEditorRef}

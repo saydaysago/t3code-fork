@@ -11,6 +11,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import { clampManagedRuntimeMode } from "@t3tools/contracts";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { AlarmClockIcon } from "lucide-react";
@@ -132,10 +133,15 @@ function ScheduleSendDialogBody({
       return;
     }
     setPending(true);
+    const clampedRuntimeMode =
+      clampManagedRuntimeMode(
+        environment?.serverConfig?.managedPolicy,
+        request.thread.runtimeMode,
+      ) ?? request.thread.runtimeMode;
     const result = await upsertTask({
       environmentId: request.thread.environmentId,
       input: buildScheduleSendInput({
-        thread: request.thread,
+        thread: { ...request.thread, runtimeMode: clampedRuntimeMode },
         prompt: request.prompt,
         at,
         creationSource: "web",
@@ -174,10 +180,17 @@ function ScheduleSendDialogBody({
           <T>Send at…</T>
         </DialogTitle>
         <DialogDescription>
-          <T>
-            The server sends this message to the thread at the time you pick, even if this app is
-            closed.
-          </T>
+          {request.thread.id === null ? (
+            <T>
+              The server starts a new thread with this message at the time you pick, even if this
+              app is closed.
+            </T>
+          ) : (
+            <T>
+              The server sends this message to the thread at the time you pick, even if this app is
+              closed.
+            </T>
+          )}
         </DialogDescription>
       </DialogHeader>
       <DialogPanel>

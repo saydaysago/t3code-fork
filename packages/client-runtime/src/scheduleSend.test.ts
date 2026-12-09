@@ -76,3 +76,31 @@ it("binds the task to the thread and continues its conversation", () => {
     creationSource: "web",
   });
 });
+
+it("schedules a new thread from a draft using its workspace strategy", () => {
+  const at = local(9, 4);
+  const input = buildScheduleSendInput({
+    thread: {
+      environmentId: "env" as never,
+      id: null,
+      projectId: "project-1" as never,
+      modelSelection: { instanceId: "claude" as never, model: "opus" },
+      runtimeMode: "full-access" as never,
+      interactionMode: "default" as never,
+      workspaceStrategy: { type: "worktree", baseRef: "main" as never, startFromOrigin: true },
+    },
+    prompt: "  start overnight refactor  ",
+    at,
+    creationSource: "web",
+  });
+  expect(input).toMatchObject({
+    prompt: "start overnight refactor",
+    enabled: true,
+    schedule: { type: "once", runAt: at.toISOString() },
+    threadId: null,
+    threadMode: "new_thread",
+    workspaceStrategy: { type: "worktree", baseRef: "main", startFromOrigin: true },
+    projectId: "project-1",
+    creationSource: "web",
+  });
+});
