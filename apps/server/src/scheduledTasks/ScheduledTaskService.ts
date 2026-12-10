@@ -68,7 +68,6 @@ import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as DueHint from "../scheduling/DueHint.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
-import { latestRootProviderFailure } from "@t3tools/shared/orchestrationV2ThreadError";
 import {
   currentFixedTimeSlot,
   isMissedFixedTimeRun,
@@ -351,12 +350,6 @@ function iso(value: DateTime.DateTime): string {
 const RUN_OUTCOME_WAIT_MS = 24 * 60 * 60 * 1_000;
 const HELD_OCCURRENCE_ERROR =
   "A previous occurrence is held in the thread queue. Resume or remove it to run this task again.";
-const UNSUCCESSFUL_RUN_ERRORS = {
-  failed: "The run failed.",
-  interrupted: "The run was stopped.",
-  cancelled: "The run was cancelled.",
-  rolled_back: "The run was rolled back.",
-} as const;
 const localNow = DateTime.withCurrentZoneLocal(DateTime.nowInCurrentZone);
 
 function nextRunAt(
@@ -1056,10 +1049,10 @@ export const layer = Layer.effect(
       ),
     );
 
-    // A dispatch is recorded once accepted; the turn can still fail, so follow it (from the
-    // pending_outcome columns again after a restart). A one-time task whose turn completed at
-    // or after its runAt is spent, so it is removed; its thread stays. A paused task always
-    // has a NULL next_run_at, so that alone proves nothing.
+    // A dispatch is recorded as succeeded once accepted. Follow its turn (from the
+    // pending_outcome columns again after a restart) only to clear a held-queue warning and to
+    // remove a one-time task whose turn ended at or after its runAt; its thread stays. A
+    // paused task always has a NULL next_run_at, so that alone proves nothing.
     const recordRunOutcome = Effect.fn("ScheduledTaskService.recordRunOutcome")(function* (
       taskId: ScheduledTaskId,
       startedAtIso: string,
@@ -1087,60 +1080,26 @@ export const layer = Layer.effect(
       });
       if (run === null) return yield* finished;
       if (!ThreadManagementService.isTerminalRunStatus(run.status)) return;
-      const clearHeldWarning = () =>
-        sql`
-          UPDATE scheduled_tasks
-          SET last_run_status = 'succeeded', last_run_error = NULL
-          WHERE task_id = ${taskId} AND last_run_at = ${startedAtIso}
-            AND last_run_status = 'failed' AND last_run_error = ${HELD_OCCURRENCE_ERROR}
-          RETURNING task_id
-        `;
-      if (run.status === "completed") {
-        const cleared = yield* clearHeldWarning();
-        const removed = yield* sql`
-          DELETE FROM scheduled_tasks
-          WHERE task_id = ${taskId} AND last_run_at = ${startedAtIso}
-            AND last_run_status = 'succeeded' AND next_run_at IS NULL
-            AND json_extract(schedule_json, '$.type') = 'once'
-            AND julianday(last_run_at) >= julianday(json_extract(schedule_json, '$.runAt'))
-          RETURNING task_id
-        `;
-        if (removed.length > 0) yield* pruneAttachments;
-        if (cleared.length > 0 || removed.length > 0) yield* notifyChanged;
-        return yield* finished;
-      }
-      // Only the run's failed errors feed latestRootProviderFailure; a long-lived task
-      // thread holds tens of thousands of items.
-      const { turnItems, messages } = yield* threadManagement.getProjectThreadRecords(
-        thread,
-        ["turnItems", "messages"],
-        {
-          messageIds: [messageId],
-          turnItemRunId: run.id,
-          turnItemTypes: ["error"],
-          turnItemStatuses: ["failed"],
-        },
-      );
-      // A queued message promoted to a steer cancels its run and joins the active one.
-      const dispatchedMessage = messages.find((message) => message.id === messageId);
-      if (run.status === "cancelled" && dispatchedMessage?.runId !== run.id) {
-        if (dispatchedMessage?.runId != null) {
-          const cleared = yield* clearHeldWarning();
-          if (cleared.length > 0) yield* notifyChanged;
-        }
-        return yield* finished;
-      }
-      const error =
-        latestRootProviderFailure(run, turnItems)?.message ?? UNSUCCESSFUL_RUN_ERRORS[run.status];
-      const updated = yield* sql`
+      // Fork: the send is the run. Once the message is in the thread, the task counts as
+      // succeeded however the turn ends (usage limit, stop, cancel), and a spent one-time
+      // task is removed so nothing can send the same message again.
+      const cleared = yield* sql`
         UPDATE scheduled_tasks
-        SET last_run_status = 'failed', last_run_error = ${error}
+        SET last_run_status = 'succeeded', last_run_error = NULL
         WHERE task_id = ${taskId} AND last_run_at = ${startedAtIso}
-          AND (last_run_status = 'succeeded'
-            OR (last_run_status = 'failed' AND last_run_error = ${HELD_OCCURRENCE_ERROR}))
+          AND last_run_status = 'failed' AND last_run_error = ${HELD_OCCURRENCE_ERROR}
         RETURNING task_id
       `;
-      if (updated.length > 0) yield* notifyChanged;
+      const removed = yield* sql`
+        DELETE FROM scheduled_tasks
+        WHERE task_id = ${taskId} AND last_run_at = ${startedAtIso}
+          AND last_run_status = 'succeeded' AND next_run_at IS NULL
+          AND json_extract(schedule_json, '$.type') = 'once'
+          AND julianday(last_run_at) >= julianday(json_extract(schedule_json, '$.runAt'))
+        RETURNING task_id
+      `;
+      if (removed.length > 0) yield* pruneAttachments;
+      if (cleared.length > 0 || removed.length > 0) yield* notifyChanged;
       yield* finished;
     });
 
