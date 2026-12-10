@@ -636,6 +636,7 @@ it.effect("thread cleanup notifies subscribers and a finishing run cannot recrea
   }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
 
+// Fork: the send is the run, so a turn that fails or is stopped still leaves the task succeeded.
 it.effect.each([
   { status: "failed", error: "Weekly usage limit reached", mode: "queue", heldWarning: false },
   { status: "failed", error: "Weekly usage limit reached", mode: "auto", heldWarning: false },
@@ -896,79 +897,86 @@ it.effect.each([
         });
       }
 
+      // Fork: the send is the run. A turn that ends badly still leaves the task succeeded,
+      // so only a message that never landed in the thread is recorded as a failure.
+      const expectedError = "movedTo" in outcome ? outcome.error : null;
+      const expectedStatus = expectedError === null ? "succeeded" : "failed";
       const finalTask = Option.getOrUndefined(
         yield* service.subscribeList().pipe(
           Stream.map(({ tasks }) => tasks.find((candidate) => candidate.id === task.id)),
           Stream.filter(
             (current) =>
-              current?.lastRunError === outcome.error && current.lastRunInProgress !== true,
+              current?.lastRunError === expectedError && current.lastRunInProgress !== true,
           ),
           Stream.runHead,
         ),
       );
-      assert.equal(finalTask?.lastRunError, outcome.error);
-      assert.equal(finalTask?.runCount, 1);
-    }).pipe(Effect.provide(layer));
+      assert.equal(finalTask?.lastRunError, expectedError);
+      assert.equal(finalTask?.lastRunStatus, expectedStatus);
+      assert.equal(finalTask?.runCount, 1);    }).pipe(Effect.provide(layer));
   }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
 
-it.effect("a one-time task is removed once its turn completes", () =>
-  Effect.gen(function* () {
-    yield* TestClock.setTime(Date.parse("2026-11-01T07:00:00.000Z"));
-    const sql = yield* SqlClient.SqlClient;
-    const projectId = ProjectId.make("project:test");
-    const threadId = ThreadId.make("thread:once");
-    const layer = makeScheduledTaskServiceLayer({ sql });
-    yield* Effect.gen(function* () {
-      const eventSink = yield* EventSink.EventSinkV2;
-      const threadManagement = yield* ThreadManagementService.ThreadManagementService;
-      const service = yield* ScheduledTaskService.ScheduledTaskService;
-      yield* seedThread(threadId, projectId);
-      const { task } = yield* service.upsert({
-        id: ScheduledTaskId.make("task:once"),
-        title: "Release notes",
-        prompt: "Draft the release notes",
-        enabled: true,
-        schedule: { type: "once", runAt: "2026-11-01T07:01:00.000Z" },
-        projectId,
-        threadId,
-        workspaceStrategy: { type: "root" },
-        modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
-        runtimeMode: "full-access",
-        interactionMode: "default",
-      });
-      const dispatched = service.subscribeList().pipe(
-        Stream.map(({ tasks }) => tasks.find((candidate) => candidate.id === task.id)),
-        Stream.filter((current) => current?.lastRunStatus === "succeeded"),
-        Stream.runHead,
-      );
-      const removed = service.subscribeList().pipe(
-        Stream.filter(({ tasks }) => tasks.every((candidate) => candidate.id !== task.id)),
-        Stream.runHead,
-      );
-      const recorded = yield* Effect.forkChild(dispatched);
-      const gone = yield* Effect.forkChild(removed);
-      yield* TestClock.adjust("2 minutes");
-      // The dispatch alone keeps it: the turn can still fail.
-      assert.isNull(Option.getOrThrow(yield* Fiber.join(recorded))?.nextRunAt);
-      const { runs } = yield* threadManagement.getThreadRecords(threadId, ["runs"]);
-      const run = runs[0]!;
-      const completedAt = yield* DateTime.now;
-      yield* eventSink.write({
-        events: [
-          {
-            id: EventId.make("seed:once:completed"),
-            type: "run.updated",
-            threadId,
-            occurredAt: completedAt,
-            payload: { ...run, status: "completed", completedAt },
-          },
-        ],
-      });
-      yield* Fiber.join(gone);
-      assert.lengthOf((yield* service.list()).tasks, 0);
-    }).pipe(Effect.provide(layer));
-  }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
+// Fork: a spent one-time task is removed however its turn ends, so nothing sends it again.
+it.effect.each(["completed", "failed", "interrupted", "cancelled"] as const)(
+  "a one-time task is removed once its turn ends %s",
+  (status) =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse("2026-11-01T07:00:00.000Z"));
+      const sql = yield* SqlClient.SqlClient;
+      const projectId = ProjectId.make("project:test");
+      const threadId = ThreadId.make("thread:once");
+      const layer = makeScheduledTaskServiceLayer({ sql });
+      yield* Effect.gen(function* () {
+        const eventSink = yield* EventSink.EventSinkV2;
+        const threadManagement = yield* ThreadManagementService.ThreadManagementService;
+        const service = yield* ScheduledTaskService.ScheduledTaskService;
+        yield* seedThread(threadId, projectId);
+        const { task } = yield* service.upsert({
+          id: ScheduledTaskId.make("task:once"),
+          title: "Release notes",
+          prompt: "Draft the release notes",
+          enabled: true,
+          schedule: { type: "once", runAt: "2026-11-01T07:01:00.000Z" },
+          projectId,
+          threadId,
+          workspaceStrategy: { type: "root" },
+          modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
+          runtimeMode: "full-access",
+          interactionMode: "default",
+        });
+        const dispatched = service.subscribeList().pipe(
+          Stream.map(({ tasks }) => tasks.find((candidate) => candidate.id === task.id)),
+          Stream.filter((current) => current?.lastRunStatus === "succeeded"),
+          Stream.runHead,
+        );
+        const removed = service.subscribeList().pipe(
+          Stream.filter(({ tasks }) => tasks.every((candidate) => candidate.id !== task.id)),
+          Stream.runHead,
+        );
+        const recorded = yield* Effect.forkChild(dispatched);
+        const gone = yield* Effect.forkChild(removed);
+        yield* TestClock.adjust("2 minutes");
+        // The dispatch alone keeps it: the turn can still fail.
+        assert.isNull(Option.getOrThrow(yield* Fiber.join(recorded))?.nextRunAt);
+        const { runs } = yield* threadManagement.getThreadRecords(threadId, ["runs"]);
+        const run = runs[0]!;
+        const completedAt = yield* DateTime.now;
+        yield* eventSink.write({
+          events: [
+            {
+              id: EventId.make("seed:once:completed"),
+              type: "run.updated",
+              threadId,
+              occurredAt: completedAt,
+              payload: { ...run, status, completedAt },
+            },
+          ],
+        });
+        yield* Fiber.join(gone);
+        assert.lengthOf((yield* service.list()).tasks, 0);
+      }).pipe(Effect.provide(layer));
+    }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
 
 it.effect("a declined steer reads as queued until its own run starts, however long it waits", () =>
