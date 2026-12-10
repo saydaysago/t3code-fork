@@ -950,6 +950,15 @@ const SETTINGS_SEARCH_ITEMS = [
     scope: "environment-defaults",
   },
   {
+    id: "provider-update-exclusions",
+    title: msg("Skip providers in Update all"),
+    to: "/settings/maintenance",
+    searchTerms: [
+      msg("bulk update all exempt exclude skip pin freeze provider cli hold back manual"),
+    ],
+    scope: "environment-defaults",
+  },
+  {
     id: "continue-threads-after-server-update",
     title: msg("Continue threads after restarts"),
     to: "/settings/maintenance",
