@@ -5,6 +5,7 @@ import type { ServerProvider } from "@t3tools/contracts/server";
 
 import {
   canOneClickUpdateProviderCandidate,
+  collectProviderUpdateCandidates,
   isProviderUpdateCandidate,
   type ProviderUpdateCandidate,
 } from "@t3tools/client-runtime/provider-update-all";
@@ -109,6 +110,18 @@ describe("provider update launch notification logic", () => {
     expect(canOneClickUpdateProviderCandidate(manual, [manual])).toBe(false);
     expect(canUpdateProvider(candidate)).toBe(true);
     expect(canUpdateProvider(manual)).toBe(false);
+  });
+
+  it("leaves an excluded driver out of the bulk update candidates", () => {
+    const codex = provider({ driver: driver("codex") });
+    const pi = provider({ driver: driver("pi") });
+
+    expect(
+      collectProviderUpdateCandidates([codex, pi], new Set([driver("pi")])).map(
+        (candidate) => candidate.driver,
+      ),
+    ).toEqual([driver("codex")]);
+    expect(collectProviderUpdateCandidates([codex, pi])).toHaveLength(2);
   });
 
   it("shows a newer success before falling back to an older failure", () => {

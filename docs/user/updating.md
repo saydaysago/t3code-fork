@@ -44,6 +44,8 @@ Open **Settings → Providers** and click **Update** on a provider or **Update a
 
 Turn on **Automatically update provider CLIs** (**Automatic updates** on mobile) in **Settings → Providers → Advanced** to install compatible updates per environment when no agent is working or waiting for your approval. A new release is installed once it has been out for a day, and a failed update is retried once a day later (requires provider update checks).
 
+To keep a provider out of bulk updates, open **Settings → Maintenance → Skip providers in Update all** and check it. **Update all** and the sidebar's **Update everything** then leave it alone, while its own **Update now** button and manual update checks still work. This is useful for a CLI you update yourself, such as through a scheduled job.
+
 ## Mobile updates
 
 - Update connected environments and providers from **Settings → Environments** on mobile. A provider's own page in **Settings → Providers** can also install a recommended version and copy the update command, and **Update all** at the top of **Providers** updates every provider that is behind on the environments you have selected. It leaves out environments you can only view and installations T3 Code can't update itself, and it is hidden while a project is selected.
