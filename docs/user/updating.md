@@ -40,6 +40,8 @@ Each server checks npm/Homebrew/pnpm using its own local registry and proxy sett
 
 Open **Settings → Providers** and click **Update now** on individual providers or **Update all** across connected environments. Running chats keep using their current CLI until they end; new sessions and model catalogs refresh automatically. (Provider update checks in **Settings → Maintenance** must be enabled to fetch model catalog updates.)
 
+To keep a provider out of bulk updates, open **Settings → Maintenance → Skip providers in Update all** and check it. **Update all** and the sidebar's **Update everything** then leave it alone, while its own **Update now** button and manual update checks still work. This is useful for a CLI you update yourself, such as through a scheduled job.
+
 ## Mobile updates
 
 - Update connected environments and providers from **Settings → Environments** on mobile.

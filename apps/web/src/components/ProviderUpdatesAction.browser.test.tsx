@@ -19,6 +19,9 @@ const state = vi.hoisted(() => ({
     environmentId: EnvironmentId;
     label: string;
     connection: { phase: "connected" | "disconnected" };
+    serverConfig?: {
+      settings: { providerUpdateExclusions: ReadonlyArray<ProviderDriverKind> };
+    };
   }[],
   providers: new Map<EnvironmentId, ReadonlyArray<ServerProvider>>(),
   requests: [] as EnvironmentId[],
@@ -180,6 +183,42 @@ it("provider updates and checks exclude connections without a confirmed manageme
   await act(() => {
     appAtomRegistry.set(fixture.sessions.get(writableId)!, session(["orchestration:read"]));
   });
+  expect(updates.machines).toEqual([]);
+  state.requests = [];
+  await act(async () => {
+    await updates.updateAll({ quiet: true });
+  });
+  expect(state.requests).toEqual([]);
+});
+
+it("leaves providers excluded on the environment out of Update all", async () => {
+  setup();
+  const writableId = state.environments[1]!.environmentId;
+  state.environments = state.environments.map((environment) =>
+    environment.environmentId === writableId
+      ? {
+          ...environment,
+          serverConfig: {
+            settings: { providerUpdateExclusions: [ProviderDriverKind.make("codex")] },
+          },
+        }
+      : environment,
+  );
+
+  let updates!: ReturnType<typeof useProviderUpdates>;
+  function Probe() {
+    const nextUpdates = useProviderUpdates();
+    useEffect(() => {
+      updates = nextUpdates;
+    }, [nextUpdates]);
+    return null;
+  }
+  await using _screen = await render(
+    <RegistryContext.Provider value={appAtomRegistry}>
+      <Probe />
+    </RegistryContext.Provider>,
+  );
+
   expect(updates.machines).toEqual([]);
   state.requests = [];
   await act(async () => {

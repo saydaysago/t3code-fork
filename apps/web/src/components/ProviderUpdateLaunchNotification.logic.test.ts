@@ -3,6 +3,7 @@ import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@t3
 
 import {
   canOneClickUpdateProviderCandidate,
+  collectProviderUpdateCandidates,
   getProviderUpdateSidebarPillView,
   isProviderUpdateCandidate,
   isProviderSettingsUpdateCandidate,
@@ -79,6 +80,18 @@ describe("provider update launch notification logic", () => {
     expect(canOneClickUpdateProviderCandidate(manual, [manual])).toBe(false);
     expect(isProviderSettingsUpdateCandidate(candidate)).toBe(true);
     expect(isProviderSettingsUpdateCandidate(manual)).toBe(false);
+  });
+
+  it("leaves an excluded driver out of the bulk update candidates", () => {
+    const codex = provider({ driver: driver("codex") });
+    const pi = provider({ driver: driver("pi") });
+
+    expect(
+      collectProviderUpdateCandidates([codex, pi], new Set([driver("pi")])).map(
+        (candidate) => candidate.driver,
+      ),
+    ).toEqual([driver("codex")]);
+    expect(collectProviderUpdateCandidates([codex, pi])).toHaveLength(2);
   });
 
   it("shows a newer success before falling back to an older failure", () => {

@@ -86,7 +86,9 @@ export function useProviderUpdates() {
     ) {
       return [];
     }
-    const candidates = collectProviderUpdateCandidates(providers).filter((candidate) =>
+    // An environment can exempt a provider from bulk updates; its own Update button still works.
+    const excluded = new Set(environment.serverConfig?.settings.providerUpdateExclusions ?? []);
+    const candidates = collectProviderUpdateCandidates(providers, excluded).filter((candidate) =>
       canOneClickUpdateProviderCandidate(candidate, providers),
     );
     return candidates.length > 0

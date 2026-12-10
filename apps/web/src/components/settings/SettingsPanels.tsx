@@ -14,6 +14,7 @@ import {
   IDLE_COMPACTION_MODES,
   type IdleCompactionMode,
   globalIdleCompaction,
+  PROVIDER_DISPLAY_NAMES,
   ProviderDriverKind,
   type ProviderInstanceId,
   type SidebarProjectGroupingMode,
@@ -98,6 +99,7 @@ import {
 } from "../../state/environments";
 import { EMPTY_SERVER_PROVIDERS } from "../../state/server";
 import { Button } from "../ui/button";
+import { Checkbox } from "../ui/checkbox";
 import { DraftInput } from "../ui/draft-input";
 import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
@@ -627,6 +629,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.enableProviderUpdateChecks !== DEFAULT_UNIFIED_SETTINGS.enableProviderUpdateChecks
       ? [gt`Provider update checks`]
       : []),
+    ...((settings.providerUpdateExclusions ?? []).length > 0
+      ? [gt`Skip providers in Update all`]
+      : []),
     ...(settings.continueThreadsAfterServerUpdate !==
     DEFAULT_UNIFIED_SETTINGS.continueThreadsAfterServerUpdate
       ? [gt`Continue threads after restarts`]
@@ -762,6 +767,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       snoozePresets: DEFAULT_UNIFIED_SETTINGS.snoozePresets,
       responseStreamingMode: DEFAULT_UNIFIED_SETTINGS.responseStreamingMode,
       enableProviderUpdateChecks: DEFAULT_UNIFIED_SETTINGS.enableProviderUpdateChecks,
+      providerUpdateExclusions: DEFAULT_UNIFIED_SETTINGS.providerUpdateExclusions,
       continueThreadsAfterServerUpdate: DEFAULT_UNIFIED_SETTINGS.continueThreadsAfterServerUpdate,
       backgroundActivity: DEFAULT_UNIFIED_SETTINGS.backgroundActivity,
       keepAwakeWhileAgentsWork: DEFAULT_UNIFIED_SETTINGS.keepAwakeWhileAgentsWork,
@@ -2361,6 +2367,23 @@ export function MaintenanceSettingsPanel() {
   const environmentId = environment?.environmentId ?? null;
   const isEnvironmentScope = scope.environmentIds.length === 1 && environmentId !== null;
   const hasServerTargets = connectedEnvironments.length > 0;
+  const providersByEnvironment = useEnvironmentProviders();
+  const providerLabelsByDriver = new Map<ProviderDriverKind, string>();
+  for (const target of connectedEnvironments) {
+    for (const provider of providersByEnvironment.get(target.environmentId) ?? []) {
+      if (provider.enabled) {
+        providerLabelsByDriver.set(
+          provider.driver,
+          PROVIDER_DISPLAY_NAMES[provider.driver] ?? provider.driver,
+        );
+      }
+    }
+  }
+  const providerUpdateExclusionChoices = [...providerLabelsByDriver].toSorted((left, right) =>
+    left[1].localeCompare(right[1]),
+  );
+  const providerUpdateExclusions = settings.providerUpdateExclusions ?? [];
+  const canEditProviderUpdateExclusions = scope.kind !== "project" && scope.kind !== "checkout";
 
   return (
     <SettingsPageContainer>
@@ -2394,6 +2417,56 @@ export function MaintenanceSettingsPanel() {
             />
           }
         />
+        {hasServerTargets && providerUpdateExclusionChoices.length > 0 ? (
+          <SettingsRow
+            serverScoped
+            settingKeys={["providerUpdateExclusions"]}
+            {...setting("provider-update-exclusions")}
+            description={gt`Update all and the sidebar's Update everything skip these providers. Check for updates and each provider's own update button still work.`}
+            resetAction={
+              providerUpdateExclusions.length > 0 ? (
+                <SettingResetButton
+                  ariaLabel={gt`Reset skipped providers to default`}
+                  onClick={() =>
+                    updateSettings({
+                      providerUpdateExclusions: DEFAULT_UNIFIED_SETTINGS.providerUpdateExclusions,
+                    })
+                  }
+                />
+              ) : null
+            }
+          >
+            <div className="mt-2 divide-y divide-border/60 overflow-hidden rounded-lg border border-input bg-muted/25">
+              {providerUpdateExclusionChoices.map(([driver, label]) => (
+                <label
+                  key={driver}
+                  className={`flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-muted/40 ${
+                    canEditProviderUpdateExclusions ? "cursor-pointer" : "opacity-64"
+                  }`}
+                >
+                  <Checkbox
+                    checked={providerUpdateExclusions.includes(driver)}
+                    disabled={!canEditProviderUpdateExclusions}
+                    onCheckedChange={(checked) =>
+                      updateSettings({
+                        providerUpdateExclusions:
+                          checked === true
+                            ? [
+                                ...providerUpdateExclusions.filter(
+                                  (candidate) => candidate !== driver,
+                                ),
+                                driver,
+                              ]
+                            : providerUpdateExclusions.filter((candidate) => candidate !== driver),
+                      })
+                    }
+                  />
+                  <span className="text-xs font-medium text-foreground">{label}</span>
+                </label>
+              ))}
+            </div>
+          </SettingsRow>
+        ) : null}
         <SettingsRow
           {...setting("continue-threads-after-server-update")}
           serverScoped
