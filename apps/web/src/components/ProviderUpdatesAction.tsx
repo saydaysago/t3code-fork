@@ -96,7 +96,11 @@ export function useProviderUpdates() {
     ) {
       return [];
     }
-    const candidates = candidatesByEnvironment.get(environment.environmentId) ?? [];
+    // An environment can exempt a provider from bulk updates; its own Update button still works.
+    const excluded = new Set(environment.serverConfig?.settings.providerUpdateExclusions ?? []);
+    const candidates = (candidatesByEnvironment.get(environment.environmentId) ?? []).filter(
+      (candidate) => !excluded.has(candidate.driver),
+    );
     return candidates.length > 0
       ? [{ environmentId: environment.environmentId, label: environment.label, candidates }]
       : [];

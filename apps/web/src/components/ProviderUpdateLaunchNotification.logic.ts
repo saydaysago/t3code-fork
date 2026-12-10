@@ -142,10 +142,16 @@ export function isProviderUpdateActive(provider: Pick<ServerProvider, "updateSta
   return provider.updateState?.status === "queued" || provider.updateState?.status === "running";
 }
 
-function collectProviderUpdateCandidates(
+export function collectProviderUpdateCandidates(
   providers: ReadonlyArray<ServerProvider>,
+  excludedDrivers: ReadonlySet<ProviderDriverKind> = new Set(),
 ): ProviderUpdateCandidate[] {
-  return dedupeProvidersByDriver(providers.filter(isProviderUpdateCandidate));
+  return dedupeProvidersByDriver(
+    providers.filter(
+      (provider): provider is ProviderUpdateCandidate =>
+        !excludedDrivers.has(provider.driver) && isProviderUpdateCandidate(provider),
+    ),
+  );
 }
 
 export function isProviderSettingsUpdateCandidate(

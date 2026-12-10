@@ -44,6 +44,8 @@ Open **Settings → Providers** and click **Update now** on individual providers
 
 Turn on **Automatically update provider CLIs** in **Settings → Providers → Advanced** to install compatible updates per environment when no agent is working or waiting for your approval. A new release is installed once it has been out for a day, and a failed update is retried once a day later (requires provider update checks).
 
+To keep a provider out of bulk updates, open **Settings → Maintenance → Skip providers in Update all** and check it. **Update all** and the sidebar's **Update everything** then leave it alone, while its own **Update now** button and manual update checks still work. This is useful for a CLI you update yourself, such as through a scheduled job.
+
 ## Mobile updates
 
 - Update connected environments and providers from **Settings → Environments** on mobile.
