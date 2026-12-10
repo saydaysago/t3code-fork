@@ -1171,10 +1171,12 @@ export const layer = Layer.effect(
       ),
     );
 
-    // A dispatch is recorded once accepted; the turn can still fail, so follow it (from the
-    // pending_outcome columns again after a restart). A one-time task whose turn completed at
-    // or after its runAt is spent, so it is removed; its thread stays. A paused task always
-    // has a NULL next_run_at, so that alone proves nothing.
+    // A dispatch is recorded as succeeded once accepted. Follow its turn (from the
+    // pending_outcome columns again after a restart) only to clear a held-queue warning and to
+    // remove a one-time task whose turn ended at or after its runAt; its thread stays. A
+    // paused task always has a NULL next_run_at, so that alone proves nothing.
+    // Fork: the send is the run, so the turn's end does not fail the task; only a message
+    // that never landed in the thread does.
     const recordRunOutcome = Effect.fn("ScheduledTaskService.recordRunOutcome")(function* (
       taskId: ScheduledTaskId,
       startedAtIso: string,
@@ -1367,7 +1369,10 @@ export const layer = Layer.effect(
             undelivered = true;
           }
         }
-        if (run.status === "completed" && !undelivered) {
+        // Fork: the send is the run. Once the message is in the thread, the task counts as
+        // succeeded however the turn ends (usage limit, stop, cancel), and a spent one-time
+        // task is removed so nothing can send the same message again.
+        if (!undelivered) {
           const cleared = yield* clearHeldWarning(isContinuation || run.id !== messageRunId);
           const unqueued = yield* markQueued(false);
           const removed = yield* sql`
@@ -1383,7 +1388,7 @@ export const layer = Layer.effect(
           if (cleared || unqueued || removed.length > 0) yield* notifyChanged;
           return yield* finished;
         }
-        // A cancelled queued run never delivered its message, so it fails like any other end.
+        // The message never landed in the thread, so the task did not do its job.
         // Only the run's failed errors feed latestRootProviderFailure; a long-lived task
         // thread holds tens of thousands of items.
         const { turnItems } = yield* threadManagement.getProjectThreadRecords(
