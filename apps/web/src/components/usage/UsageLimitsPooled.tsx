@@ -929,8 +929,6 @@ export function UsageLimitsPooled({
   readonly presentations: LimitPresentations;
   readonly now: number;
 }) {
-  const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
-  const gt = useGT();
   const m = useMessages();
   const [segmentPopover] = useState(() => PopoverCreateHandle<SegmentPayload>());
   const segmentPopoverActions = useRef<PopoverPrimitive.Root.Actions | null>(null);

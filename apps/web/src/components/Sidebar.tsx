@@ -1119,7 +1119,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   } = useSidebarLookups(excludedEnvironmentIds);
   // Fork: "Send at…" messages waiting on each environment that supports one-time tasks.
   const scheduledSendEnvironmentIds = [...serverConfigs]
-    .filter(([, config]) => config.environment?.capabilities.oneTimeSchedules === true)
+    .filter(([, config]) => config.environment?.capabilities?.oneTimeSchedules === true)
     .map(([environmentId]) => environmentId);
   const scheduledSends = useScheduledSends(scheduledSendEnvironmentIds);
   const scheduledSendAtByKey = useScheduledSendTimes(scheduledSendEnvironmentIds);
