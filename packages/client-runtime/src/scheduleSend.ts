@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off -- "Send at…" works in the device's local calendar, like the native date pickers.
+// oxlint-disable effecttsgo/global-date -- "Send at…" works in the device's local calendar, like the native date pickers.
 import type {
   ChatAttachment,
   EnvironmentId,

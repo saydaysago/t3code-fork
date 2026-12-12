@@ -4641,17 +4641,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           }),
         );
         yield* expectStatuses(["pending", "completed"]);
-      }).pipe(
-        Effect.scoped,
-        Effect.provide(
-          Layer.mergeAll(
-            IdAllocator.layer,
-            McpProviderSessions.layer,
-            NodeServices.layer,
-            NodeCrypto.layer,
-          ),
-        ),
-      ),
+      }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
   it.effect.each(["release-after", "cancel-after", "release-before", "resume-pending"] as const)(
@@ -4817,16 +4807,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           Buffer.byteLength(encodeJsonString(delivered.map((message) => message.message.content))),
           32_000_000,
         );
-      }).pipe(
-        Effect.provide(
-          Layer.mergeAll(
-            IdAllocator.layer,
-            McpProviderSessions.layer,
-            NodeServices.layer,
-            NodeCrypto.layer,
-          ),
-        ),
-      ),
+      }).pipe(Effect.provide(layerAdapterTest)),
   );
 
   const attachmentBudgetOutcomes = [
