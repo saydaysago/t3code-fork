@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off -- Tests build local calendar times.
+// oxlint-disable effecttsgo/global-date -- Tests build local calendar times.
 import { expect, it } from "vite-plus/test";
 
 import {
