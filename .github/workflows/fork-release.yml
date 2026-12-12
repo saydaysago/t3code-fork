@@ -1,8 +1,8 @@
 name: Fork release
 run-name: "Fork release ${{ inputs.version }}"
 
-# Builds this fork's server CLI (Linux x64), Windows desktop installer and
-# Android APK, and publishes them as one GitHub release. The release layout
+# Builds this fork's server CLI (Linux x64), Linux desktop AppImage and .deb,
+# Windows desktop installer and Android APK, and publishes them as one GitHub release. The release layout
 # matches upstream's, so `t3 update` and the desktop updater read it directly:
 # the CLI downloads from saydaysago/t3code-fork (packages/shared/src/cliRelease.ts),
 # and the desktop updater feed comes from GITHUB_REPOSITORY at build time.
@@ -292,7 +292,7 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          files=(release-assets/*.AppImage release-assets/*.exe release-assets/*.blockmap \
+          files=(release-assets/*.AppImage release-assets/*.deb release-assets/*.exe release-assets/*.blockmap \
             release-assets/*.yml release-assets/*.tar.gz release-assets/*.zip \
             release-assets/*.apk release-assets/SHA256SUMS)
           gh release create "v$VERSION" "${files[@]}" \
