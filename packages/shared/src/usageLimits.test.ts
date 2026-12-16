@@ -22,6 +22,7 @@ import {
   usageLimitDisplayPercent,
   resolveNewThreadModelSelection,
   unshownFailedHubAccounts,
+  withFreshestUsageLimits,
 } from "./usageLimits.ts";
 
 const now = Date.parse("2026-09-03T12:00:00.000Z");
@@ -1363,5 +1364,66 @@ describe("external usage links", () => {
     const presentations = managed({ status });
     expect(collectExternalUsageLinks(presentations)).toHaveLength(links);
     expect(collectLimitNotices(presentations)).toHaveLength(notices);
+  });
+});
+
+describe("withFreshestUsageLimits", () => {
+  const reading = (checkedAt: string, usedPercent: number) => ({
+    checkedAt,
+    windows: [{ ...window, usedPercent }],
+  });
+  const own = provider({
+    auth: { status: "authenticated", email: "Me@Example.com" },
+    usageLimits: reading("2026-09-03T11:00:00.000Z", 40),
+  });
+
+  it("takes a newer reading of the same login from another environment", () => {
+    const elsewhere = provider({
+      instanceId: ProviderInstanceId.make("codex_work"),
+      auth: { status: "authenticated", email: "me@example.com" },
+      usageLimits: reading("2026-09-03T11:30:00.000Z", 70),
+    });
+    const [merged] = withFreshestUsageLimits([own], [elsewhere]);
+    expect(merged?.instanceId).toBe(own.instanceId);
+    expect(merged?.usageLimits).toBe(elsewhere.usageLimits);
+  });
+
+  it("keeps its own reading against older, other, unreadable, or disabled ones", () => {
+    const others = [
+      provider({
+        auth: { status: "authenticated", email: "me@example.com" },
+        usageLimits: reading("2026-09-03T10:00:00.000Z", 10),
+      }),
+      provider({
+        auth: { status: "authenticated", email: "someone@example.com" },
+        usageLimits: reading("2026-09-03T11:30:00.000Z", 90),
+      }),
+      provider({
+        auth: { status: "authenticated", email: "me@example.com" },
+        usageLimits: { ...reading("2026-09-03T11:30:00.000Z", 90), needsUsageAccess: true },
+      }),
+      provider({
+        enabled: false,
+        auth: { status: "authenticated", email: "me@example.com" },
+        usageLimits: reading("2026-09-03T11:30:00.000Z", 90),
+      }),
+      provider({
+        driver: ProviderDriverKind.make("claudeAgent"),
+        auth: { status: "authenticated", email: "me@example.com" },
+        usageLimits: reading("2026-09-03T11:30:00.000Z", 90),
+      }),
+    ];
+    const providers = [own];
+    expect(withFreshestUsageLimits(providers, others)).toBe(providers);
+  });
+
+  it("leaves a provider with no login identity alone", () => {
+    const anonymous = provider({ usageLimits: reading("2026-09-03T11:00:00.000Z", 40) });
+    const providers = [anonymous];
+    expect(
+      withFreshestUsageLimits(providers, [
+        provider({ usageLimits: reading("2026-09-03T11:30:00.000Z", 90) }),
+      ]),
+    ).toBe(providers);
   });
 });
