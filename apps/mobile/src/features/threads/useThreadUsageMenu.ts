@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
@@ -15,12 +16,14 @@ import {
   collectProviderUsageLimits,
   remainingPercent,
   threadHttpQuotas,
+  withFreshestUsageLimits,
 } from "@t3tools/shared/usageLimits";
 import { formatDuration, limitsNotice } from "@t3tools/shared/usageLimitsCopy";
 import { msg, useMessages } from "gt-react-native";
 
 import type { AppBarMenu, AppBarMenuItem } from "../../components/ui/AppBar.types";
 import { useNowMinuteMs } from "../../lib/clock";
+import { environmentPresentations } from "../../state/presentation";
 import { useQuietThreadStructure } from "../../state/use-thread-detail";
 import { openSettings } from "../settings/settings-navigation";
 
@@ -45,6 +48,7 @@ export function useThreadUsageMenu(input: ThreadUsageMenuInput | null): AppBarMe
   const structure = useQuietThreadStructure(
     input === null ? null : scopeThreadRef(input.environmentId, input.threadId),
   );
+  const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
   if (input === null) return null;
   const openUsage = () => openSettings(navigation, "SettingsUsage");
   const items: AppBarMenuItem[] = [];
@@ -101,7 +105,13 @@ export function useThreadUsageMenu(input: ThreadUsageMenuInput | null): AppBarMe
     };
   };
 
-  const providers = input.serverConfig?.providers ?? [];
+  // Same as the usage page: another connected machine may hold a newer reading of this login.
+  const providers = withFreshestUsageLimits(
+    input.serverConfig?.providers ?? [],
+    [...presentations].flatMap(([id, presentation]) =>
+      id === input.environmentId ? [] : (presentation.serverConfig?.providers ?? []),
+    ),
+  );
   const sources = input.serverConfig?.usageLimitSources ?? [];
   const { instanceId, model } = input.modelSelection;
   const report = collectProviderUsageLimits(instanceId, providers, sources, now, model);
