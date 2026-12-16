@@ -14,7 +14,9 @@ import {
   paceRemainingPercent,
   remainingPercent,
   usageLimitDisplayPercent,
+  withFreshestUsageLimits,
 } from "@t3tools/shared/usageLimits";
+import { useAtomValue } from "@effect/atom-react";
 import { formatDuration, limitsNotice } from "@t3tools/shared/usageLimitsCopy";
 import { Link } from "@tanstack/react-router";
 import { msg, useGT, useMessages } from "gt-react";
@@ -22,6 +24,7 @@ import { useId, useState, type ReactNode } from "react";
 
 import { useClientSettings, usePrimarySettings } from "../../hooks/useSettings";
 import { useNowMinute } from "../../hooks/useNowMinute";
+import { environmentPresentations } from "../../state/presentation";
 import { useEnvironmentScope } from "../../state/session";
 import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
 import { useFormattingLocale } from "../../i18n/I18nProvider";
@@ -67,12 +70,20 @@ export function ThreadDetailsUsage({
   environmentId,
   providerInstanceId,
   model,
-  providers,
+  providers: ownProviders,
   sources,
 }: Omit<ThreadDetailsUsageInput, "contextWindow"> & { readonly environmentId: EnvironmentId }) {
   const gt = useGT();
   const nowMinute = useNowMinute();
   const now = Date.parse(`${nowMinute}:00Z`);
+  // Same as the usage page: another connected machine may hold a newer reading of this login.
+  const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
+  const providers = withFreshestUsageLimits(
+    ownProviders,
+    [...presentations].flatMap(([id, presentation]) =>
+      id === environmentId ? [] : (presentation.serverConfig?.providers ?? []),
+    ),
+  );
   const resolved = resolveThreadDetailsLimits(providerInstanceId, model, providers, sources, now);
   const quotas = resolveThreadHttpQuotas(providerInstanceId, sources, model);
   if (!resolved && quotas.length === 0) return null;

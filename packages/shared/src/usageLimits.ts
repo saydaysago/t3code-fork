@@ -1216,3 +1216,41 @@ export function threadHttpQuotas(
       : [],
   );
 }
+
+const readableLimits = (limits: ServerProviderUsageLimits | undefined) =>
+  limits !== undefined &&
+  !limits.needsUsageAccess &&
+  limits.unavailable === undefined &&
+  limits.windows.length > 0;
+
+/**
+ * Gives each provider the newest readable limits that any connected environment holds for the
+ * same login, as the usage page's account pools do. Each environment refreshes its own reading,
+ * so another machine can hold a newer one for the same account.
+ */
+export function withFreshestUsageLimits<P extends ServerProvider>(
+  providers: ReadonlyArray<P>,
+  otherProviders: ReadonlyArray<ServerProvider>,
+): ReadonlyArray<P> {
+  const others = otherProviders.filter(
+    (provider) => provider.enabled && readableLimits(provider.usageLimits),
+  );
+  if (others.length === 0) return providers;
+  const resolveKey = accountKeyResolver([...providers, ...others].map(nativeReport));
+  const next = providers.map((provider) => {
+    const key = resolveKey(nativeReport(provider));
+    if (key === null) return provider;
+    let freshest = readableLimits(provider.usageLimits) ? provider.usageLimits : undefined;
+    for (const other of others) {
+      if (other.driver !== provider.driver || resolveKey(nativeReport(other)) !== key) continue;
+      const limits = other.usageLimits!;
+      if (freshest === undefined || Date.parse(limits.checkedAt) > Date.parse(freshest.checkedAt)) {
+        freshest = limits;
+      }
+    }
+    return freshest === undefined || freshest === provider.usageLimits
+      ? provider
+      : { ...provider, usageLimits: freshest };
+  });
+  return next.every((provider, index) => provider === providers[index]) ? providers : next;
+}
