@@ -176,6 +176,8 @@ export const make = Effect.gen(function* () {
             execTarget,
             scheme: ElectronProtocol.getDesktopScheme(linux.isDevelopment),
             ...(iconPath === undefined ? {} : { iconPath }),
+            launcher:
+              Option.isNone(linuxDesktopEntryConfig.launcherPath) && Option.isSome(appImagePath),
           }),
           "utf8",
         );
