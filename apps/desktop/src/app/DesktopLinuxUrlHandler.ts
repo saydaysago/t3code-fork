@@ -74,13 +74,15 @@ const escapeUrlHandlerExecTarget = (value: string): string =>
     ? escapeDesktopEntryExecArgument(value)
     : escapeDesktopEntryString(value.replaceAll("%", "%%"));
 
-// The AppImage integration entry owns the window identity. This
-// hidden URL-only entry must not compete with it for StartupWMClass matching.
+// The entry is named after the window's app id, so docks match the window to it. Packages
+// install their own launcher, so the entry stays hidden there; a bare AppImage has none, and
+// a hidden entry cannot be pinned, so there it is the launcher.
 export function renderUrlHandlerDesktopEntry(input: {
   readonly displayName: string;
   readonly execTarget: string;
   readonly scheme: string;
   readonly iconPath?: string;
+  readonly launcher?: boolean;
 }): string {
   return [
     "[Desktop Entry]",
@@ -89,7 +91,7 @@ export function renderUrlHandlerDesktopEntry(input: {
     `Exec=${escapeUrlHandlerExecTarget(input.execTarget)} %U`,
     ...(input.iconPath === undefined ? [] : [`Icon=${escapeDesktopEntryString(input.iconPath)}`]),
     "Terminal=false",
-    "NoDisplay=true",
+    input.launcher === true ? "Categories=Development;" : "NoDisplay=true",
     "StartupNotify=false",
     `MimeType=x-scheme-handler/${input.scheme};`,
     "",
@@ -218,7 +220,8 @@ export const make = Effect.gen(function* () {
     const launcherPath = Option.getOrUndefined(environment.desktopLauncherPath);
     const appImagePath = Option.getOrUndefined(environment.appImagePath);
     let execTarget = launcherPath ?? process.execPath;
-    if (launcherPath === undefined && appImagePath !== undefined) {
+    const launcher = launcherPath === undefined && appImagePath !== undefined;
+    if (launcher) {
       const script = renderAppImageUrlHandler({
         appImagePath,
         executablePath: process.execPath,
@@ -243,6 +246,7 @@ export const make = Effect.gen(function* () {
       execTarget,
       scheme,
       ...(environment.isPackaged ? { iconPath } : {}),
+      launcher,
     });
     // Avoid truncating the pre-ready entry while the portal may be reading it.
     const existing = yield* fileSystem

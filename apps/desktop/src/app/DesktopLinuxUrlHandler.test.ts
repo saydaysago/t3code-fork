@@ -235,6 +235,8 @@ describe("DesktopLinuxUrlHandler", () => {
         );
         assert.include(recorded.files[0]?.content, `Exec=${HANDLER_PATH} %U`);
         assert.include(recorded.files[0]?.content, "MimeType=x-scheme-handler/t3code;");
+        // Docks match the window to this entry and cannot pin a hidden one.
+        assert.notInclude(recorded.files[0]?.content, "NoDisplay=true");
         assert.deepEqual(recorded.commands, [
           {
             command: "update-desktop-database",
@@ -276,6 +278,8 @@ describe("DesktopLinuxUrlHandler", () => {
           iconPath: "/home/alice/.local/share/icons/com.t3tools.T3Code.desktop.png",
         }),
       );
+      // A package's own launcher already lists the app.
+      assert.include(recorded.files[0]?.content, "NoDisplay=true");
     });
   });
 
