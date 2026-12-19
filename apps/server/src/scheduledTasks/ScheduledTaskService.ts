@@ -81,6 +81,7 @@ import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as DueHint from "../scheduling/DueHint.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+import { latestRootProviderFailure } from "@t3tools/shared/orchestrationV2ThreadError";
 import {
   latestExecutedRun,
   latestRootProviderFailure,
@@ -1171,12 +1172,10 @@ export const layer = Layer.effect(
       ),
     );
 
-    // A dispatch is recorded as succeeded once accepted. Follow its turn (from the
-    // pending_outcome columns again after a restart) only to clear a held-queue warning and to
-    // remove a one-time task whose turn ended at or after its runAt; its thread stays. A
-    // paused task always has a NULL next_run_at, so that alone proves nothing.
-    // Fork: the send is the run, so the turn's end does not fail the task; only a message
-    // that never landed in the thread does.
+    // A dispatch is recorded as succeeded once accepted. Follow its turn only to clear a
+    // held-queue warning and to remove a one-time task whose turn ended at or after its
+    // runAt. Fork: the send is the run, so the turn's end does not fail the task; only a
+    // message that never landed in the thread does.
     const recordRunOutcome = Effect.fn("ScheduledTaskService.recordRunOutcome")(function* (
       taskId: ScheduledTaskId,
       startedAtIso: string,
@@ -1739,7 +1738,6 @@ export const layer = Layer.effect(
         });
         const threadMode = scheduledTaskThreadMode(active);
 
-        const boundThreadId = active.threadId === null ? null : ThreadId.make(active.threadId);
         // The orchestrator queues a steer-or-start prompt that would not join the running turn as is.
         const boundMode = scheduledTaskEffectiveSendMode(active);
 

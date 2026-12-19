@@ -198,8 +198,7 @@ export function buildComposerSlashCommandItems(
     });
   }
 
-  // Only the model picker and /secret work inside a message.
-  if (!input.atMessageStart) return items;
+  // Fork: "/schedule" offers Send at… anywhere in the message, like the draft it schedules.
   if (input.offersScheduleSend && "schedule".includes(query)) {
     items.push({
       id: "cmd:schedule",
@@ -209,6 +208,9 @@ export function buildComposerSlashCommandItems(
       description: resolve(msg("Send this message later")),
     });
   }
+
+  // Only the model picker and /secret work inside a message.
+  if (!input.atMessageStart) return items;
   if (input.offersSideChat) {
     for (const [command, description] of [
       ["side", resolve(msg("Ask a side question in a new side chat"))],

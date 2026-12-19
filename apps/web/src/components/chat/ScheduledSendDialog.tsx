@@ -8,13 +8,12 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useNavigate } from "@tanstack/react-router";
-import { T, useGT, Var } from "gt-react";
+import { T, useGT, useMessages, Var } from "gt-react";
 import { FileIcon, ImageIcon } from "lucide-react";
 import { useState } from "react";
 
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
-import { m as messages } from "../../i18n/messages";
 import type { ScheduledSendEntry } from "../../state/scheduledSends";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -65,6 +64,7 @@ function ScheduledSendDialogBody({
   onClose: () => void;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const locale = useFormattingLocale();
   const { task, environmentId } = entry;
   const [busy, setBusy] = useState(false);
