@@ -7838,7 +7838,15 @@
       "plural",
       {
         "other": [
-          ["term", "select", { "cr": "변경 요청", "mr": "병합 요청", "other": "풀 리퀘스트" }],
+          [
+            "term",
+            "select",
+            {
+              "cr": "변경 요청",
+              "mr": "병합 요청",
+              "other": "풀 리퀘스트"
+            }
+          ],
           " ",
           ["count"],
           "개"
@@ -8861,6 +8869,10 @@
   "6ed1f6ebea9e3f63": "메시지 보내기",
   "ec537f9a128255ed": "스냅샷을 더 이상 사용할 수 없습니다.",
   "ea6854b703167275": "스냅샷을 복사할 준비가 되지 않았습니다.",
+  "8b9e96ab90325141": "Context chips can't be scheduled",
+  "8c9fbae8db1880d3": "Remove the terminal, preview and review chips, then schedule again. Images and files are fine.",
+  "452f59906fb9d03b": "Add a message",
+  "89b44cb6d99f4763": "A scheduled message needs some text to go with its files.",
   "7c7aa68e3b01bddb": "Scheduled messages are text only",
   "2b09bfe63ec0f6d6": "Remove the attachments and context chips, then schedule again.",
   "46ccc1f61fca9493": "Select a project first",
@@ -9788,13 +9800,55 @@
   "c03dd207eb5b31a0": "Can't schedule here",
   "3b8eeeb5a098e39e": "This environment runs an older T3 Code without one-time tasks.",
   "03d69e04b978decb": "Pick a time in the future",
+  "5fa05a6c487ff71f": "Attachments aren't ready",
+  "0789eaffccdf5eb3": "Wait for the uploads to finish, or remove the ones that failed, then schedule again.",
   "c326a696a86d2599": "Could not schedule the message",
+  "4ac742e7052054e5": "Could not schedule the attachments",
+  "c96b1228022cae93": "Update T3 Code on the server to schedule images and files.",
   "d24ae3f181e09118": "Message scheduled",
+  "77e65c776dd9a4f8": ["Sends ", ["time"], ". It shows in the sidebar until then."],
   "7ca52a77145d4d0f": ["Sends ", ["time"], ". Manage it in Settings → Scheduled tasks."],
   "4dcb47ee9f2eb902": "Send at…",
   "6f901f84a82e3ff5": "The server starts a new thread with this message at the time you pick, even if this app is closed.",
   "83abdbeaa6ec0598": "The server sends this message to the thread at the time you pick, even if this app is closed.",
   "ee14e0934d5e6f2b": "Pick a time",
+  "d9829ff416cd9e16": "Could not send the message",
+  "e945f6f13c439edb": "Sent, but the schedule is still listed",
+  "1bbecf7ef7f3ce31": "Message sent",
+  "c1f27f6e0c577125": "Could not change the time",
+  "e2cd5de91679331a": "Time changed",
+  "62415479f3b01df5": ["Sends ", ["time"], "."],
+  "db52ab3357856229": "Could not delete the message",
+  "76ec8cb24e48467e": "Scheduled message deleted",
+  "fd5a21808a1d174f": "Scheduled message",
+  "f0556e6e260bdef4": [
+    "Starts a new thread ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " (",
+    {
+      "t": "ScheduledRelativeLabel",
+      "i": 2
+    },
+    ")."
+  ],
+  "8d3ca603c06042d3": [
+    "Sends to its thread ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " (",
+    {
+      "t": "ScheduledRelativeLabel",
+      "i": 2
+    },
+    ")."
+  ],
+  "b7ff35e45a2faab3": "Move to this time",
+  "aba29e77e52bca46": "Delete",
   "c89cd5c7dd79a1a0": "Scheduling…",
   "2f3f300a16007bd8": "일정",
   "d11234c744676a1e": [["label"], " 표시"],
@@ -9915,6 +9969,7 @@
   "768f1e16f55ea307": "일시 중지됨",
   "ac242b57dbfa5259": "예약된 작업 관리",
   "d93c0db04f4c8e46": "자동화 편집",
+  "121a1523e1c15769": "Delete automation",
   "3fe420ed9b5bdb75": "지금 실행",
   "8fb82cd39825c13e": [
     "자동화를 불러올 수 없습니다: ",
@@ -10270,6 +10325,8 @@
   "320889a026aa8c2a": [["name"], "의 워크트리 추가 중..."],
   "e89974d6fdbe5552": "이 스레드에서 제거",
   "562eeedc0de805fe": "다른 저장소 없음",
+  "b9eaaa744ceb48ad": "Scheduled messages",
+  "9f90d63bcad3e2a7": "Manage",
   "261dc1d79b08bab9": ["포트 ", ["port"], "을(를) 포워딩할 수 없습니다"],
   "b59db11faa0ed7ac": "미리 보기를 열 수 없습니다",
   "db2ab9179ba7afa9": "서버를 중지할 수 없습니다",
@@ -10350,6 +10407,8 @@
   "ad7ed8b0d622f0f2": "활성 턴의 방향을 조정함",
   "5661986afecc9e5e": "방향 조정 · 읽기 대기 중",
   "7aed2deab99c1f43": "방향 조정",
+  "c53bd36300cd7198": "Could not send steer now",
+  "4d107e86c3c2bdaa": "Send this steer now. Claude moves running commands and subagents to the background and reads it at once.",
   "6e597eeb80483dda": "여기서부터 편집",
   "5b30ae788fdc4fd0": "보내는 중…",
   "835b802a3c6cb7ef": [
@@ -10518,6 +10577,9 @@
   "b29e1856c4aab31f": "이 머신",
   "275a97b4af3c6482": "터미널용 명령 복사",
   "e7588632064e0364": "복사됨",
+  "3975dc1fe8960d84": "Copy text",
+  "e895ce3b3c78667e": "Change time",
+  "b8d58fe9ac201391": "Edit",
   "b5d49146d29126c6": [
     "또는 실행: ",
     {
@@ -12916,9 +12978,15 @@
   "3e42814d5a07cf27": "연결",
   "2fa87a620c5db1e0": "풀 리퀘스트 연결",
   "d623762e04508b76": [
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " 님이 ",
-    { "i": 2, "v": "v" },
+    {
+      "i": 2,
+      "v": "v"
+    },
     "(으)로 병합하려고 합니다"
   ],
   "0c29d9cc83d6b7a4": "관리자 액세스를 저장할 수 없습니다",
@@ -14467,7 +14535,14 @@
   "90084d8fffa782d8": "내가 연결함",
   "d7ed527e069220cf": "이 스레드에서 생성됨",
   "8f6d43742110dd63": "에이전트가 연결함",
-  "a3d03da7c8b9912e": [{ "i": 1, "v": "v" }, " ", "연결됨"],
+  "a3d03da7c8b9912e": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    "연결됨"
+  ],
   "3b86a20ad2f01d95": "스택에서 발견됨",
   "edd5611a96a67013": "무시됨",
   "3d6039f3e56f6448": "호스트 상태 대기 중",
@@ -14499,8 +14574,24 @@
   "4b45e056cfaefaf6": "스레드에서 제외",
   "5f029a6440de2840": "연결된 항목을 사용할 수 없음",
   "f4c3f09d10b451b3": "스레드의 환경을 사용할 수 없습니다.",
-  "d2645d42c8609ac7": [["count", "plural", { "other": [["count"], "개 연결됨"] }]],
-  "5b244ccb8a5d771e": [["count", "plural", { "other": [["count"], "개 열림"] }]],
+  "d2645d42c8609ac7": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], "개 연결됨"]
+      }
+    ]
+  ],
+  "5b244ccb8a5d771e": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], "개 열림"]
+      }
+    ]
+  ],
   "106c1bf3308a8c33": "지켜보는 중: 검사가 끝나거나, 누군가 댓글을 달거나, 브랜치가 충돌하면 에이전트가 깨어납니다",
   "15a560968264b0ed": "열기",
   "a4e0e1e0bad3dcd8": "연결된 풀 리퀘스트 없음",
@@ -15147,7 +15238,15 @@
   "e05df18a60c4310e": "공유 정책",
   "1a242d5421628927": "구독한 간격이 도래한 후 백그라운드 작업 실행 여부를 제어합니다.",
   "77fdf9a4e5c0285d": "백그라운드에서 원격 브랜치 상태를 새로 고칩니다.",
-  "f611fca39aa67e8f": [["count", "plural", { "other": "초" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "other": "초"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "제공자 상태 확인 간격",
   "bae66b38e31db722": "제공자 사용 가능 여부, 버전, 인증 상태를 새로 고칩니다. 모델 카탈로그 업데이트는 제공자 업데이트 확인을 따릅니다.",
   "4105164e21ea3baf": "호스트 전원 모니터",
@@ -17808,6 +17907,7 @@
   "cb7082b43eca91e3": "예약된 작업 불러오는 중…",
   "5c31830a0107114a": ["\"", ["title"], "\"을(를) 삭제할까요?"],
   "916cac37cfe13e64": "이 작업은 되돌릴 수 없습니다.",
+  "9e9beaf1606f3d7c": "Could not delete automation",
   "b0526919863fa87e": "예약된 작업을 업데이트할 수 없습니다",
   "93efe2d31392f93f": "일시 중지됨",
   "1c4e8f979f5fe1f0": "수신 대기 중",
@@ -18181,6 +18281,7 @@
   "b885cead8901c361": "화면 낭독기 창 제목",
   "6e01051c277edcf0": "응답 스트리밍",
   "bcc780e6b128c078": "제공자 업데이트 확인",
+  "58684a17945cbe2c": "Skip providers in Update all",
   "43ce31475247915b": "제공업체 CLI 자동 업데이트",
   "f1dda22dd1fee9bf": "작업 중인 에이전트가 없을 때 최신 제공업체 CLI를 설치합니다. 제공업체 업데이트 확인이 필요하며, 고정되었거나 수동으로 설치된 CLI는 유지됩니다.",
   "57f49234792f5ab8": "다시 시작 후 스레드 계속",
@@ -18312,6 +18413,8 @@
   "c509b1f3f867965e": "설치된 제공자 CLI의 새 버전을 확인하고 모델 카탈로그 업데이트를 가져옵니다. 끄면 새 모델이 표시되지 않을 수 있습니다.",
   "0f07e21a024523ec": "제공자 업데이트 확인 기본값으로 재설정",
   "be59e72e2dd9153b": "제공자 버전 확인",
+  "94f3ec5d76c25235": "Update all and the sidebar's Update everything skip these providers. Check for updates and each provider's own update button still work.",
+  "8cbe6151ba4fbb0e": "Reset skipped providers to default",
   "300f34b1fe2a3b6a": "선택한 환경에서 업데이트, 충돌, 머신 재시작 후 중단된 스레드를 자동으로 재개합니다.",
   "e65136ce506339f5": "선택한 모든 연결된 환경이 재시작 후 계속을 지원해야 합니다.",
   "2bcccc63d8bf9734": "다시 시작 후 스레드 계속 기본값으로 재설정",
@@ -20281,6 +20384,7 @@
   "f4746c09bca05263": "대기열 방향 조정 실행 중 턴 보내기 기본 동작 입력창",
   "638e14382e89a758": "서브에이전트 사이드 채팅 연결된 스레드 클릭 오른쪽 패널 사이드 패널 메인 보기 커맨드 ctrl 가운데 클릭",
   "dc537c6650e2c7b3": "설치된 CLI 버전 최신 사용 가능 Codex Claude Cursor Grok fx Kiro OpenCode",
+  "036e97e4b5ed6414": "bulk update all exempt exclude skip pin freeze provider cli hold back manual",
   "e53f6cbec5550e10": "재개 실행 중 활성 중단된 작업 다시 시작 재부팅 머신 충돌 데스크톱 업데이트 자동",
   "613eaeb9848690c9": "caffeinate 절전 방지 깨어 있기 전원 노트북 덮개 inhibit",
   "97da9f198299a802": "균형 성능 배터리 절약 고급 git 가져오기 제공자 상태 새로 고침 호스트 전원 모니터 유휴 정책",
@@ -20496,6 +20600,14 @@
   "ed6d7d499e49f776": ", 작업 중",
   "e2d530b6975f1016": "제공자 업데이트 알림 닫기",
   "3cef7762c22f5fb1": "제공자 상태가 바뀔 때까지 닫기",
+  "d83627cd3312f59d": ["Scheduled message: ", ["_gt_1"], ", sends ", ["_gt_2"]],
+  "05253a0fb9013134": [
+    "Scheduled message sends ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "0d3c18666db35887": [["name"], " 그룹 작업"],
   "e63f39d2dec63ede": "그룹 고정 해제",
   "9f574222c0dc9b59": "그룹 고정",
@@ -21119,6 +21231,7 @@
   ],
   "8bd6f07136317c8f": "선택한 환경에 구독 한도를 보고하는 제공자가 없습니다.",
   "2bebb2c9c65ced7b": "T3 Code에서는 ChatGPT 연결의 한도를 표시할 수 없습니다. ChatGPT에서 사용량을 확인하거나, Codex CLI 구독 로그인을 사용하면 여기에서 한도를 볼 수 있습니다.",
+  "5510d0684cfef318": "used",
   "d57eef71f53204b9": "비용",
   "794c799ae95f95cd": "가격 없음",
   "f22f04439026c7a9": "토큰",
@@ -22405,8 +22518,24 @@
   "f98a3eced4876b0c": "취미와 생활",
   "99787fcc8906b220": "이모지",
   "9f218771174cc38d": "모노그램",
-  "d181b3bad4079daa": [["count", "plural", { "other": ["T3 피드백 ", ["count"], "건을 작성함"] }]],
-  "e7c9da1231bedb7a": [["count", "plural", { "other": ["T3 피드백 ", ["count"], "건 작성 시도"] }]],
+  "d181b3bad4079daa": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["T3 피드백 ", ["count"], "건을 작성함"]
+      }
+    ]
+  ],
+  "e7c9da1231bedb7a": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["T3 피드백 ", ["count"], "건 작성 시도"]
+      }
+    ]
+  ],
   "99d5c1ebf7b55fa5": [
     [
       "status",
@@ -22421,8 +22550,24 @@
       }
     ]
   ],
-  "7691b8f075264bbf": [["count", "plural", { "other": ["T3 도구 ", ["count"], "회 검색함"] }]],
-  "8da6d26f2524bdc3": [["count", "plural", { "other": ["T3 도구 검색 ", ["count"], "회 시도"] }]],
+  "7691b8f075264bbf": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["T3 도구 ", ["count"], "회 검색함"]
+      }
+    ]
+  ],
+  "8da6d26f2524bdc3": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["T3 도구 검색 ", ["count"], "회 시도"]
+      }
+    ]
+  ],
   "0bbbf11cb77ddc50": [
     [
       "status",
@@ -22496,8 +22641,21 @@
   "a0a40e4f3b7652dd": [["label"], " 항목"],
   "6bfbb7478e35f0f6": "사전",
   "08af79b31299d04c": [
-    { "t": "span", "i": 2, "c": [{ "i": 3, "v": "v" }, "을(를) 통한 "] },
-    { "i": 1, "v": "v" }
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        {
+          "i": 3,
+          "v": "v"
+        },
+        "을(를) 통한 "
+      ]
+    },
+    {
+      "i": 1,
+      "v": "v"
+    }
   ],
   "1d39176684bf17b3": "스킬 지침을 삽입하지 못했습니다. 완전하고 읽을 수 있는 로컬 스킬 파일을 선택하세요.",
   "c626556267b04869": "받아쓰기 내용이 전송되지 않았습니다. 원래 초안에서 키를 안전하게 저장하거나 삭제한 후 다시 보내세요.",
@@ -22520,11 +22678,21 @@
     " 소유자 설정을 따릅니다."
   ],
   "a21254b9f28477f8": [["repository"], "에 대한 ", ["label"], " 계정"],
-  "ee6b90e6f14ca6b5": ["기본값(", { "t": "RedactedLogin", "i": 1 }, ")"],
+  "ee6b90e6f14ca6b5": [
+    "기본값(",
+    {
+      "t": "RedactedLogin",
+      "i": 1
+    },
+    ")"
+  ],
   "affaa9baf4210546": "기본값",
   "9074ac3bf0bf490a": [
     "이 로그인이 더 이상 로그인되어 있지 않아 ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     "은(는) 기본 계정을 사용합니다."
   ],
   "4e1b110c75783939": "재정의 해제",

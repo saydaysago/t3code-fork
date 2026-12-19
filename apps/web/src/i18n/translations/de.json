@@ -9555,6 +9555,10 @@
   "6ed1f6ebea9e3f63": "Nachricht senden",
   "ec537f9a128255ed": "Der Snapshot ist nicht mehr verfügbar.",
   "ea6854b703167275": "Der Snapshot ist noch nicht bereit zum Kopieren.",
+  "8b9e96ab90325141": "Context chips can't be scheduled",
+  "8c9fbae8db1880d3": "Remove the terminal, preview and review chips, then schedule again. Images and files are fine.",
+  "452f59906fb9d03b": "Add a message",
+  "89b44cb6d99f4763": "A scheduled message needs some text to go with its files.",
   "7c7aa68e3b01bddb": "Scheduled messages are text only",
   "2b09bfe63ec0f6d6": "Remove the attachments and context chips, then schedule again.",
   "46ccc1f61fca9493": "Select a project first",
@@ -10533,13 +10537,55 @@
   "c03dd207eb5b31a0": "Can't schedule here",
   "3b8eeeb5a098e39e": "This environment runs an older T3 Code without one-time tasks.",
   "03d69e04b978decb": "Pick a time in the future",
+  "5fa05a6c487ff71f": "Attachments aren't ready",
+  "0789eaffccdf5eb3": "Wait for the uploads to finish, or remove the ones that failed, then schedule again.",
   "c326a696a86d2599": "Could not schedule the message",
+  "4ac742e7052054e5": "Could not schedule the attachments",
+  "c96b1228022cae93": "Update T3 Code on the server to schedule images and files.",
   "d24ae3f181e09118": "Message scheduled",
+  "77e65c776dd9a4f8": ["Sends ", ["time"], ". It shows in the sidebar until then."],
   "7ca52a77145d4d0f": ["Sends ", ["time"], ". Manage it in Settings → Scheduled tasks."],
   "4dcb47ee9f2eb902": "Send at…",
   "6f901f84a82e3ff5": "The server starts a new thread with this message at the time you pick, even if this app is closed.",
   "83abdbeaa6ec0598": "The server sends this message to the thread at the time you pick, even if this app is closed.",
   "ee14e0934d5e6f2b": "Pick a time",
+  "d9829ff416cd9e16": "Could not send the message",
+  "e945f6f13c439edb": "Sent, but the schedule is still listed",
+  "1bbecf7ef7f3ce31": "Message sent",
+  "c1f27f6e0c577125": "Could not change the time",
+  "e2cd5de91679331a": "Time changed",
+  "62415479f3b01df5": ["Sends ", ["time"], "."],
+  "db52ab3357856229": "Could not delete the message",
+  "76ec8cb24e48467e": "Scheduled message deleted",
+  "fd5a21808a1d174f": "Scheduled message",
+  "f0556e6e260bdef4": [
+    "Starts a new thread ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " (",
+    {
+      "t": "ScheduledRelativeLabel",
+      "i": 2
+    },
+    ")."
+  ],
+  "8d3ca603c06042d3": [
+    "Sends to its thread ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " (",
+    {
+      "t": "ScheduledRelativeLabel",
+      "i": 2
+    },
+    ")."
+  ],
+  "b7ff35e45a2faab3": "Move to this time",
+  "aba29e77e52bca46": "Delete",
   "c89cd5c7dd79a1a0": "Scheduling…",
   "2f3f300a16007bd8": "Zeitplan",
   "d11234c744676a1e": [["label"], " anzeigen"],
@@ -10660,6 +10706,7 @@
   "768f1e16f55ea307": "pausiert",
   "ac242b57dbfa5259": "Geplante Aufgaben verwalten",
   "d93c0db04f4c8e46": "Automatisierung bearbeiten",
+  "121a1523e1c15769": "Delete automation",
   "3fe420ed9b5bdb75": "Jetzt ausführen",
   "8fb82cd39825c13e": [
     "Automatisierungen konnten nicht geladen werden: ",
@@ -11056,6 +11103,8 @@
   "320889a026aa8c2a": ["Worktree von ", ["name"], " wird hinzugefügt..."],
   "e89974d6fdbe5552": "Aus diesem Thread entfernen",
   "562eeedc0de805fe": "Keine weiteren Repositorys",
+  "b9eaaa744ceb48ad": "Scheduled messages",
+  "9f90d63bcad3e2a7": "Manage",
   "261dc1d79b08bab9": ["Port ", ["port"], " konnte nicht weitergeleitet werden"],
   "b59db11faa0ed7ac": "Vorschau kann nicht geöffnet werden",
   "db2ab9179ba7afa9": "Server konnte nicht gestoppt werden",
@@ -11136,6 +11185,8 @@
   "ad7ed8b0d622f0f2": "Hat die aktive Runde umgelenkt",
   "5661986afecc9e5e": "Umlenkung · wartet darauf, gelesen zu werden",
   "7aed2deab99c1f43": "Umlenkung",
+  "c53bd36300cd7198": "Could not send steer now",
+  "4d107e86c3c2bdaa": "Send this steer now. Claude moves running commands and subagents to the background and reads it at once.",
   "6e597eeb80483dda": "Ab hier bearbeiten",
   "5b30ae788fdc4fd0": "Wird gesendet…",
   "835b802a3c6cb7ef": [
@@ -11305,6 +11356,9 @@
   "b29e1856c4aab31f": "Dieser Rechner",
   "275a97b4af3c6482": "Befehl für ein Terminal kopieren",
   "e7588632064e0364": "Kopiert",
+  "3975dc1fe8960d84": "Copy text",
+  "e895ce3b3c78667e": "Change time",
+  "b8d58fe9ac201391": "Edit",
   "b5d49146d29126c6": [
     "oder führe aus:",
     {
@@ -13803,7 +13857,17 @@
   "ec4bf0bce12d6b9c": "Wird verknüpft...",
   "3e42814d5a07cf27": "Verknüpfen",
   "2fa87a620c5db1e0": "Pull Request verknüpfen",
-  "d623762e04508b76": [{ "i": 1, "v": "v" }, " möchte mergen in ", { "i": 2, "v": "v" }],
+  "d623762e04508b76": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " möchte mergen in ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "0c29d9cc83d6b7a4": "Maintainer-Zugriff konnte nicht gespeichert werden",
   "0132728080519974": [
     [
@@ -15382,7 +15446,14 @@
   "90084d8fffa782d8": "Von dir verknüpft",
   "d7ed527e069220cf": "Aus diesem Thread erstellt",
   "8f6d43742110dd63": "Vom Agenten verknüpft",
-  "a3d03da7c8b9912e": ["verknüpft", " ", { "i": 1, "v": "v" }],
+  "a3d03da7c8b9912e": [
+    "verknüpft",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3b86a20ad2f01d95": "Im Stack gefunden",
   "edd5611a96a67013": "Verworfen",
   "3d6039f3e56f6448": "Warte auf Status des Hosts",
@@ -15411,10 +15482,24 @@
   "5f029a6440de2840": "Verknüpfte Elemente nicht verfügbar",
   "f4c3f09d10b451b3": "Die Umgebung des Threads ist nicht verfügbar.",
   "d2645d42c8609ac7": [
-    ["count", "plural", { "one": [["count"], " verknüpft"], "other": [["count"], " verknüpft"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " verknüpft"],
+        "other": [["count"], " verknüpft"]
+      }
+    ]
   ],
   "5b244ccb8a5d771e": [
-    ["count", "plural", { "one": [["count"], " offen"], "other": [["count"], " offen"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " offen"],
+        "other": [["count"], " offen"]
+      }
+    ]
   ],
   "106c1bf3308a8c33": "Beobachtet: Der Agent wird geweckt, wenn Checks fertig sind, jemand kommentiert oder der Branch Konflikte hat",
   "15a560968264b0ed": "Öffnen",
@@ -16114,7 +16199,16 @@
   "e05df18a60c4310e": "Gemeinsame Richtlinie",
   "1a242d5421628927": "Steuert, ob Hintergrundarbeit laufen darf, nachdem ein abonniertes Intervall ausgelöst wurde.",
   "77fdf9a4e5c0285d": "Status der Remote-Branches im Hintergrund aktualisieren.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "Sekunde", "other": "Sekunden" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Sekunde",
+        "other": "Sekunden"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Intervall für Anbieterzustand",
   "bae66b38e31db722": "Verfügbarkeit, Versionen und Anmeldestatus der Anbieter aktualisieren. Aktualisierungen des Modellkatalogs folgen den Update-Prüfungen der Anbieter.",
   "4105164e21ea3baf": "Energiemonitor des Hosts",
@@ -18876,6 +18970,7 @@
   "cb7082b43eca91e3": "Geplante Aufgaben werden geladen…",
   "5c31830a0107114a": ["„", ["title"], "“ löschen?"],
   "916cac37cfe13e64": "Das kann nicht rückgängig gemacht werden.",
+  "9e9beaf1606f3d7c": "Could not delete automation",
   "b0526919863fa87e": "Geplante Aufgabe konnte nicht aktualisiert werden",
   "93efe2d31392f93f": "Pausiert",
   "1c4e8f979f5fe1f0": "Lauscht",
@@ -19257,6 +19352,7 @@
   "b885cead8901c361": "Fenstertitel für Screenreader",
   "6e01051c277edcf0": "Antwort-Streaming",
   "bcc780e6b128c078": "Update-Prüfungen für Anbieter",
+  "58684a17945cbe2c": "Skip providers in Update all",
   "43ce31475247915b": "Anbieter-CLIs automatisch aktualisieren",
   "f1dda22dd1fee9bf": "Neuere Anbieter-CLIs installieren, wenn kein Agent arbeitet. Erfordert Anbieter-Updateprüfungen; fixierte oder manuell installierte CLIs bleiben unverändert.",
   "57f49234792f5ab8": "Threads nach Neustarts fortsetzen",
@@ -19388,6 +19484,8 @@
   "c509b1f3f867965e": "Installierte Anbieter-CLIs auf neuere Versionen prüfen und Aktualisierungen des Modellkatalogs abrufen. Wenn aus, erscheinen neue Modelle eventuell nicht.",
   "0f07e21a024523ec": "Update-Prüfung für Anbieter auf Standard zurücksetzen",
   "be59e72e2dd9153b": "Anbieterversionen prüfen",
+  "94f3ec5d76c25235": "Update all and the sidebar's Update everything skip these providers. Check for updates and each provider's own update button still work.",
+  "8cbe6151ba4fbb0e": "Reset skipped providers to default",
   "300f34b1fe2a3b6a": "Unterbrochene Threads nach einem Update, Absturz oder Neustart des Rechners in den ausgewählten Umgebungen automatisch fortsetzen.",
   "e65136ce506339f5": "Alle ausgewählten verbundenen Umgebungen müssen das Fortsetzen nach Neustarts unterstützen.",
   "2bcccc63d8bf9734": "Threads nach Neustarts fortsetzen auf Standard zurücksetzen",
@@ -21409,6 +21507,7 @@
   "f4746c09bca05263": "warteschlange einreihen umlenken laufende runde senden standardverhalten eingabefeld",
   "638e14382e89a758": "subagent nebenchat verknüpfter thread klick rechte leiste seitenleiste hauptansicht befehl strg mittelklick",
   "dc537c6650e2c7b3": "installierte cli versionen neuer verfügbar codex claude cursor grok fx kiro opencode",
+  "036e97e4b5ed6414": "bulk update all exempt exclude skip pin freeze provider cli hold back manual",
   "e53f6cbec5550e10": "fortsetzen laufende aktive unterbrochene arbeit neustart rechner absturz desktop update automatisch",
   "613eaeb9848690c9": "caffeinate ruhezustand verhindern wach bleiben energie laptop deckel inhibit",
   "97da9f198299a802": "ausgewogen leistung akku sparen erweitert git fetch anbieter zustand aktualisieren host energie überwachen inaktiv richtlinie",
@@ -21655,6 +21754,14 @@
   "ed6d7d499e49f776": ", arbeitet",
   "e2d530b6975f1016": "Hinweis zum Anbieter-Update schließen",
   "3cef7762c22f5fb1": "Ausblenden, bis sich der Anbieterstatus ändert",
+  "d83627cd3312f59d": ["Scheduled message: ", ["_gt_1"], ", sends ", ["_gt_2"]],
+  "05253a0fb9013134": [
+    "Scheduled message sends ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "0d3c18666db35887": ["Gruppenaktionen für ", ["name"]],
   "e63f39d2dec63ede": "Gruppe loslösen",
   "9f574222c0dc9b59": "Gruppe anheften",
@@ -22319,6 +22426,7 @@
   ],
   "8bd6f07136317c8f": "Kein Anbieter in den ausgewählten Umgebungen meldet Abo-Limits.",
   "2bebb2c9c65ced7b": "T3 Code kann für ChatGPT-Verbindungen keine Limits anzeigen. Sieh dir deine Nutzung in ChatGPT an oder verwende ein Codex-CLI-Abo-Login, um die Limits hier zu sehen.",
+  "5510d0684cfef318": "used",
   "d57eef71f53204b9": "Kosten",
   "794c799ae95f95cd": "Ohne Preis",
   "f22f04439026c7a9": "Tokens",
@@ -23822,8 +23930,21 @@
   "a0a40e4f3b7652dd": [["label"], ": Einträge"],
   "6bfbb7478e35f0f6": "Wörterbuch",
   "08af79b31299d04c": [
-    { "i": 1, "v": "v" },
-    { "t": "span", "i": 2, "c": [" über ", { "i": 3, "v": "v" }] }
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " über ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
   ],
   "1d39176684bf17b3": "Die Skill-Anweisungen konnten nicht eingefügt werden. Wähle eine vollständige, lesbare lokale Skill-Datei.",
   "c626556267b04869": "Das Diktat wurde nicht gesendet. Sichere oder entferne die Schlüssel im ursprünglichen Entwurf und sende ihn erneut.",
@@ -23847,11 +23968,21 @@
     " in den Versionskontrolle-Einstellungen."
   ],
   "a21254b9f28477f8": [["label"], " Konto für ", ["repository"]],
-  "ee6b90e6f14ca6b5": ["Standard (", { "t": "RedactedLogin", "i": 1 }, ")"],
+  "ee6b90e6f14ca6b5": [
+    "Standard (",
+    {
+      "t": "RedactedLogin",
+      "i": 1
+    },
+    ")"
+  ],
   "affaa9baf4210546": "Standard",
   "9074ac3bf0bf490a": [
     "Diese Anmeldung ist nicht mehr angemeldet, daher verwendet ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " das Standardkonto."
   ],
   "4e1b110c75783939": "Überschreibung entfernen",

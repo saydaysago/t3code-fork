@@ -8340,7 +8340,11 @@
           [
             "term",
             "select",
-            { "cr": "ändringsbegäran", "mr": "merge request", "other": "pull request" }
+            {
+              "cr": "ändringsbegäran",
+              "mr": "merge request",
+              "other": "pull request"
+            }
           ]
         ],
         "other": [
@@ -8349,7 +8353,11 @@
           [
             "term",
             "select",
-            { "cr": "ändringsbegäranden", "mr": "merge requests", "other": "pull requests" }
+            {
+              "cr": "ändringsbegäranden",
+              "mr": "merge requests",
+              "other": "pull requests"
+            }
           ]
         ]
       }
@@ -9417,6 +9425,10 @@
   "6ed1f6ebea9e3f63": "Skicka meddelande",
   "ec537f9a128255ed": "Ögonblicksbilden är inte längre tillgänglig.",
   "ea6854b703167275": "Ögonblicksbilden är inte redo att kopieras.",
+  "8b9e96ab90325141": "Context chips can't be scheduled",
+  "8c9fbae8db1880d3": "Remove the terminal, preview and review chips, then schedule again. Images and files are fine.",
+  "452f59906fb9d03b": "Add a message",
+  "89b44cb6d99f4763": "A scheduled message needs some text to go with its files.",
   "7c7aa68e3b01bddb": "Scheduled messages are text only",
   "2b09bfe63ec0f6d6": "Remove the attachments and context chips, then schedule again.",
   "46ccc1f61fca9493": "Select a project first",
@@ -10382,13 +10394,55 @@
   "c03dd207eb5b31a0": "Can't schedule here",
   "3b8eeeb5a098e39e": "This environment runs an older T3 Code without one-time tasks.",
   "03d69e04b978decb": "Pick a time in the future",
+  "5fa05a6c487ff71f": "Attachments aren't ready",
+  "0789eaffccdf5eb3": "Wait for the uploads to finish, or remove the ones that failed, then schedule again.",
   "c326a696a86d2599": "Could not schedule the message",
+  "4ac742e7052054e5": "Could not schedule the attachments",
+  "c96b1228022cae93": "Update T3 Code on the server to schedule images and files.",
   "d24ae3f181e09118": "Message scheduled",
+  "77e65c776dd9a4f8": ["Sends ", ["time"], ". It shows in the sidebar until then."],
   "7ca52a77145d4d0f": ["Sends ", ["time"], ". Manage it in Settings → Scheduled tasks."],
   "4dcb47ee9f2eb902": "Send at…",
   "6f901f84a82e3ff5": "The server starts a new thread with this message at the time you pick, even if this app is closed.",
   "83abdbeaa6ec0598": "The server sends this message to the thread at the time you pick, even if this app is closed.",
   "ee14e0934d5e6f2b": "Pick a time",
+  "d9829ff416cd9e16": "Could not send the message",
+  "e945f6f13c439edb": "Sent, but the schedule is still listed",
+  "1bbecf7ef7f3ce31": "Message sent",
+  "c1f27f6e0c577125": "Could not change the time",
+  "e2cd5de91679331a": "Time changed",
+  "62415479f3b01df5": ["Sends ", ["time"], "."],
+  "db52ab3357856229": "Could not delete the message",
+  "76ec8cb24e48467e": "Scheduled message deleted",
+  "fd5a21808a1d174f": "Scheduled message",
+  "f0556e6e260bdef4": [
+    "Starts a new thread ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " (",
+    {
+      "t": "ScheduledRelativeLabel",
+      "i": 2
+    },
+    ")."
+  ],
+  "8d3ca603c06042d3": [
+    "Sends to its thread ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " (",
+    {
+      "t": "ScheduledRelativeLabel",
+      "i": 2
+    },
+    ")."
+  ],
+  "b7ff35e45a2faab3": "Move to this time",
+  "aba29e77e52bca46": "Delete",
   "c89cd5c7dd79a1a0": "Scheduling…",
   "2f3f300a16007bd8": "Schema",
   "d11234c744676a1e": ["Visa ", ["label"]],
@@ -10509,6 +10563,7 @@
   "768f1e16f55ea307": "pausad",
   "ac242b57dbfa5259": "Hantera schemalagda uppgifter",
   "d93c0db04f4c8e46": "Redigera automatisering",
+  "121a1523e1c15769": "Delete automation",
   "3fe420ed9b5bdb75": "Kör nu",
   "8fb82cd39825c13e": [
     "Kunde inte läsa in automatiseringar: ",
@@ -10882,6 +10937,8 @@
   "320889a026aa8c2a": ["Lägger till en worktree av ", ["name"], "..."],
   "e89974d6fdbe5552": "Ta bort från den här tråden",
   "562eeedc0de805fe": "Inga andra repon",
+  "b9eaaa744ceb48ad": "Scheduled messages",
+  "9f90d63bcad3e2a7": "Manage",
   "261dc1d79b08bab9": ["Kunde inte vidarebefordra port ", ["port"]],
   "b59db11faa0ed7ac": "Det gick inte att öppna förhandsvisningen",
   "db2ab9179ba7afa9": "Kunde inte stoppa servern",
@@ -10962,6 +11019,8 @@
   "ad7ed8b0d622f0f2": "Styrde om den aktiva omgången",
   "5661986afecc9e5e": "Omstyrning · väntar på att läsas",
   "7aed2deab99c1f43": "Omstyrning",
+  "c53bd36300cd7198": "Could not send steer now",
+  "4d107e86c3c2bdaa": "Send this steer now. Claude moves running commands and subagents to the background and reads it at once.",
   "6e597eeb80483dda": "Redigera härifrån",
   "5b30ae788fdc4fd0": "Skickar…",
   "835b802a3c6cb7ef": [
@@ -11131,6 +11190,9 @@
   "b29e1856c4aab31f": "Den här datorn",
   "275a97b4af3c6482": "Kopiera kommando, för en terminal",
   "e7588632064e0364": "Kopierat",
+  "3975dc1fe8960d84": "Copy text",
+  "e895ce3b3c78667e": "Change time",
+  "b8d58fe9ac201391": "Edit",
   "b5d49146d29126c6": [
     "eller kör",
     {
@@ -13590,7 +13652,17 @@
   "ec4bf0bce12d6b9c": "Länkar...",
   "3e42814d5a07cf27": "Länka",
   "2fa87a620c5db1e0": "Länka pull request",
-  "d623762e04508b76": [{ "i": 1, "v": "v" }, " vill merga in i ", { "i": 2, "v": "v" }],
+  "d623762e04508b76": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " vill merga in i ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
   "0c29d9cc83d6b7a4": "Kunde inte spara underhållaråtkomst",
   "0132728080519974": [
     "Kunde inte kopiera länken till ",
@@ -15248,7 +15320,14 @@
   "90084d8fffa782d8": "Länkad av dig",
   "d7ed527e069220cf": "Skapad från den här tråden",
   "8f6d43742110dd63": "Länkad av agenten",
-  "a3d03da7c8b9912e": ["länkad", " ", { "i": 1, "v": "v" }],
+  "a3d03da7c8b9912e": [
+    "länkad",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3b86a20ad2f01d95": "Hittad i stacken",
   "edd5611a96a67013": "Avfärdad",
   "3d6039f3e56f6448": "Väntar på värdens status",
@@ -15280,10 +15359,24 @@
   "5f029a6440de2840": "Länkade objekt är inte tillgängliga",
   "f4c3f09d10b451b3": "Trådens miljö är inte tillgänglig.",
   "d2645d42c8609ac7": [
-    ["count", "plural", { "one": [["count"], " länkad"], "other": [["count"], " länkade"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " länkad"],
+        "other": [["count"], " länkade"]
+      }
+    ]
   ],
   "5b244ccb8a5d771e": [
-    ["count", "plural", { "one": [["count"], " öppen"], "other": [["count"], " öppna"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " öppen"],
+        "other": [["count"], " öppna"]
+      }
+    ]
   ],
   "106c1bf3308a8c33": "Bevakar: agenten vaknar när kontrollerna är klara, någon kommenterar eller grenen får konflikter",
   "15a560968264b0ed": "Öppna",
@@ -15965,7 +16058,16 @@
   "e05df18a60c4310e": "Delad policy",
   "1a242d5421628927": "Styr om bakgrundsarbete får köras efter att ett prenumererat intervall har utlösts.",
   "77fdf9a4e5c0285d": "Uppdatera status för fjärrgrenar i bakgrunden.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "sekund", "other": "sekunder" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "sekund",
+        "other": "sekunder"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Intervall för leverantörshälsa",
   "bae66b38e31db722": "Uppdatera leverantörernas tillgänglighet, versioner och autentiseringsstatus. Uppdateringar av modellkatalogen följer leverantörens uppdateringskontroller.",
   "4105164e21ea3baf": "Strömövervakning av värd",
@@ -18696,6 +18798,7 @@
   "cb7082b43eca91e3": "Läser in schemalagda uppgifter…",
   "5c31830a0107114a": ["Ta bort ”", ["title"], "”?"],
   "916cac37cfe13e64": "Det går inte att ångra.",
+  "9e9beaf1606f3d7c": "Could not delete automation",
   "b0526919863fa87e": "Kunde inte uppdatera den schemalagda uppgiften",
   "93efe2d31392f93f": "Pausad",
   "1c4e8f979f5fe1f0": "Lyssnar",
@@ -19078,6 +19181,7 @@
   "b885cead8901c361": "Fönstertitel för skärmläsare",
   "6e01051c277edcf0": "Strömning av svar",
   "bcc780e6b128c078": "Uppdateringskontroller för leverantörer",
+  "58684a17945cbe2c": "Skip providers in Update all",
   "43ce31475247915b": "Uppdatera leverantörs-CLI:er automatiskt",
   "f1dda22dd1fee9bf": "Installera nyare leverantörs-CLI:er när ingen agent arbetar. Kräver uppdateringskontroller för leverantörer; fästa eller manuellt installerade CLI:er lämnas orörda.",
   "57f49234792f5ab8": "Fortsätt trådar efter omstarter",
@@ -19209,6 +19313,8 @@
   "c509b1f3f867965e": "Sök efter nyare versioner av installerade leverantörs-CLI:er och hämta uppdateringar av modellkatalogen. När det är avstängt visas nya modeller kanske inte.",
   "0f07e21a024523ec": "Återställ uppdateringskontroller för leverantörer till standard",
   "be59e72e2dd9153b": "Kontrollera leverantörsversioner",
+  "94f3ec5d76c25235": "Update all and the sidebar's Update everything skip these providers. Check for updates and each provider's own update button still work.",
+  "8cbe6151ba4fbb0e": "Reset skipped providers to default",
   "300f34b1fe2a3b6a": "Återuppta avbrutna trådar automatiskt efter en uppdatering, krasch eller omstart av datorn i de valda miljöerna.",
   "e65136ce506339f5": "Alla valda anslutna miljöer måste stödja fortsättning efter omstart.",
   "2bcccc63d8bf9734": "Återställ fortsätt trådar efter omstarter till standard",
@@ -21217,6 +21323,7 @@
   "f4746c09bca05263": "kö styr om pågående omgång skicka standardbeteende inmatningsfält",
   "638e14382e89a758": "subagent sidochatt länkad tråd klick högerpanel sidopanel huvudvy kommando ctrl mittenklick",
   "dc537c6650e2c7b3": "installerade cli versioner nyare tillgänglig codex claude cursor grok fx kiro opencode",
+  "036e97e4b5ed6414": "bulk update all exempt exclude skip pin freeze provider cli hold back manual",
   "e53f6cbec5550e10": "återuppta pågående aktiv avbrutet arbete omstart starta om dator krasch skrivbord uppdatering automatiskt",
   "613eaeb9848690c9": "caffeinate viloläge förhindra håll vaken ström laptop lock förhindra",
   "97da9f198299a802": "balanserad prestanda batterisparläge avancerat git fetch leverantör hälsa uppdatera värd ström övervakning inaktiv policy",
@@ -21454,6 +21561,14 @@
   "ed6d7d499e49f776": ", arbetar",
   "e2d530b6975f1016": "Stäng meddelandet om leverantörsuppdatering",
   "3cef7762c22f5fb1": "Stäng tills leverantörsstatusen ändras",
+  "d83627cd3312f59d": ["Scheduled message: ", ["_gt_1"], ", sends ", ["_gt_2"]],
+  "05253a0fb9013134": [
+    "Scheduled message sends ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "0d3c18666db35887": ["Gruppåtgärder för ", ["name"]],
   "e63f39d2dec63ede": "Lossa grupp",
   "9f574222c0dc9b59": "Fäst grupp",
@@ -22107,6 +22222,7 @@
   ],
   "8bd6f07136317c8f": "Ingen leverantör i de valda miljöerna rapporterar abonnemangsgränser.",
   "2bebb2c9c65ced7b": "T3 Code kan inte visa gränser för ChatGPT-anslutningar. Visa din användning i ChatGPT eller använd en prenumerationsinloggning i Codex CLI för att se gränserna här.",
+  "5510d0684cfef318": "used",
   "d57eef71f53204b9": "Kostnad",
   "794c799ae95f95cd": "Utan pris",
   "f22f04439026c7a9": "Token",
@@ -23584,8 +23700,21 @@
   "a0a40e4f3b7652dd": ["Poster i ", ["label"]],
   "6bfbb7478e35f0f6": "ordlistan",
   "08af79b31299d04c": [
-    { "i": 1, "v": "v" },
-    { "t": "span", "i": 2, "c": [" via ", { "i": 3, "v": "v" }] }
+    {
+      "i": 1,
+      "v": "v"
+    },
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        " via ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
   ],
   "1d39176684bf17b3": "Det gick inte att infoga färdighetens instruktioner. Välj en fullständig, läsbar lokal färdighetsfil.",
   "c626556267b04869": "Dikteringen skickades inte. Spara nycklarna säkert eller ta bort dem från det ursprungliga utkastet och skicka igen.",
@@ -23609,11 +23738,21 @@
     " i inställningarna för versionshantering."
   ],
   "a21254b9f28477f8": [["label"], "-konto för ", ["repository"]],
-  "ee6b90e6f14ca6b5": ["Standard (", { "t": "RedactedLogin", "i": 1 }, ")"],
+  "ee6b90e6f14ca6b5": [
+    "Standard (",
+    {
+      "t": "RedactedLogin",
+      "i": 1
+    },
+    ")"
+  ],
   "affaa9baf4210546": "Standard",
   "9074ac3bf0bf490a": [
     "Den här inloggningen är inte längre inloggad, så ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " använder standardkontot."
   ],
   "4e1b110c75783939": "Ta bort åsidosättning",
