@@ -562,11 +562,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
         return <ThreadListShelfSpacer store={shelfAnchor.store} />;
       case "list-scheduled-send":
         return (
-          <ThreadListScheduledSendRow
-            send={item.send}
-            pane="sidebar"
-            inFolder={item.inFolder}
-          />
+          <ThreadListScheduledSendRow send={item.send} pane="sidebar" inFolder={item.inFolder} />
         );
       case "list-pending": {
         const pendingScopeKey = scopedProjectKey(

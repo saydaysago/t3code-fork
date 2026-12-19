@@ -4105,6 +4105,11 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
       );
       const messageId = MessageId.make("steer-send-now");
       yield* h.steerTurn(turn, "Stop and look at this.", { messageId });
+      const steerStatuses = () => h.harness.eventsOf("steer.updated").map((event) => event.status);
+      yield* h.harness.awaitMatchingEvent(
+        () => steerStatuses().includes("pending"),
+        "the steer waiting to be read",
+      );
       const queuedUuid = h.claude.promptUuid(1);
       const providerTurnId = idAllocator.derive.providerTurn({
         driver: ClaudeAdapter.CLAUDE_PROVIDER,
@@ -4117,8 +4122,6 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
         messageId,
       });
       assert.deepEqual(cancelled, [queuedUuid]);
-      const steerStatuses = () =>
-        h.harness.eventsOf("steer.updated").map((event) => event.status);
       // Claude's own cancel frame for the prompt taken back settles nothing.
       assert.deepEqual(steerStatuses(), ["pending"]);
       const offers = h.claude.offers();
@@ -4146,7 +4149,9 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
         }),
       );
       assert.isEmpty(h.harness.terminals());
-      yield* h.claude.emitAndWait(F.commandLifecycle(resent.uuid, "started"));
+      const resentUuid = resent.uuid;
+      assert.isDefined(resentUuid);
+      yield* h.claude.emitAndWait(F.commandLifecycle(resentUuid, "started"));
       yield* h.harness.awaitMatchingEvent(
         () => steerStatuses().at(-1) === "completed",
         "the re-sent steer read",

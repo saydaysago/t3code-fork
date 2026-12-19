@@ -9,7 +9,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { clampManagedRuntimeMode, type ChatAttachment } from "@t3tools/contracts";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { FileIcon, ImageIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -19,7 +19,6 @@ import type {
   ComposerImageAttachment,
   ComposerThreadTarget,
 } from "../../composerDraftStore";
-import { m as messages } from "../../i18n/messages";
 import {
   getUploadedAttachments,
   refreshExpiredAttachmentUploads,
@@ -88,6 +87,7 @@ function ScheduleSendDialogBody({
   onScheduled: (request: ScheduleSendRequest) => void;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const locale = useFormattingLocale();
   const [pending, setPending] = useState(false);
   const [customValid, setCustomValid] = useState(true);

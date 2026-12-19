@@ -44,6 +44,10 @@ function useKeySet(newlineSeparatedKeys: string): ReadonlySet<string> {
   );
 }
 
+// Fork: no scheduled message waits on this list, so the rows keep their plain times.
+const NO_SCHEDULED_TIMES: ReadonlyMap<string, string> = new Map();
+const NO_SCHEDULED_SENDS: ReadonlyArray<ScheduledSend> = [];
+
 export function useThreadListSnoozePresets(
   settings: ReadonlyMap<EnvironmentId, ReadonlyArray<SnoozePresetSetting> | undefined>,
   now: string,

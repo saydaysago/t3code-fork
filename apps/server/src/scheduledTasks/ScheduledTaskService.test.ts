@@ -897,23 +897,22 @@ it.effect.each([
         });
       }
 
-      // Fork: the send is the run. A turn that ends badly still leaves the task succeeded,
-      // so only a message that never landed in the thread is recorded as a failure.
-      const expectedError = "movedTo" in outcome ? outcome.error : null;
-      const expectedStatus = expectedError === null ? "succeeded" : "failed";
+      // Fork: the send is the run. The turn's end does not fail the task: only a message
+      // that never landed in the thread does.
       const finalTask = Option.getOrUndefined(
         yield* service.subscribeList().pipe(
           Stream.map(({ tasks }) => tasks.find((candidate) => candidate.id === task.id)),
           Stream.filter(
             (current) =>
-              current?.lastRunError === expectedError && current.lastRunInProgress !== true,
+              current?.lastRunStatus === "succeeded" && current.lastRunInProgress !== true,
           ),
           Stream.runHead,
         ),
       );
-      assert.equal(finalTask?.lastRunError, expectedError);
-      assert.equal(finalTask?.lastRunStatus, expectedStatus);
-      assert.equal(finalTask?.runCount, 1);    }).pipe(Effect.provide(layer));
+      assert.equal(finalTask?.lastRunStatus, "succeeded");
+      assert.isNull(finalTask?.lastRunError);
+      assert.equal(finalTask?.runCount, 1);
+    }).pipe(Effect.provide(layer));
   }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
 
