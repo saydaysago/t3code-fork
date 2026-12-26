@@ -117,7 +117,6 @@ jobs:
       ref: ${{ needs.config.outputs.ref }}
       release_channel: stable
       relay_client_tracing: false
-      save_pnpm_store: false
       clerk_publishable_key: ${{ needs.config.outputs.clerk_publishable_key }}
       clerk_jwt_template: ${{ needs.config.outputs.clerk_jwt_template }}
       clerk_cli_oauth_client_id: ${{ needs.config.outputs.clerk_cli_oauth_client_id }}
@@ -141,7 +140,6 @@ jobs:
       ref: ${{ needs.config.outputs.ref }}
       release_channel: stable
       relay_client_tracing: false
-      save_pnpm_store: false
       clerk_publishable_key: ${{ needs.config.outputs.clerk_publishable_key }}
       clerk_jwt_template: ${{ needs.config.outputs.clerk_jwt_template }}
       clerk_cli_oauth_client_id: ${{ needs.config.outputs.clerk_cli_oauth_client_id }}
