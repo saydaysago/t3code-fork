@@ -11890,6 +11890,7 @@
   "ed6d7d499e49f776": ", trabalhando",
   "e2d530b6975f1016": "Dispensar aviso de atualização do provedor",
   "3cef7762c22f5fb1": "Dispensar até o status do provedor mudar",
+  "d83627cd3312f59d": ["Scheduled message: ", ["_gt_1"], ", sends ", ["_gt_2"]],
   "05253a0fb9013134": ["Scheduled message sends ", { "i": 1, "v": "v" }],
   "0d3c18666db35887": ["Ações do grupo ", ["name"]],
   "e63f39d2dec63ede": "Desafixar grupo",

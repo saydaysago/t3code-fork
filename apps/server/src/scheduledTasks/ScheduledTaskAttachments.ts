@@ -1,4 +1,5 @@
-import { ChatAttachment, ChatAttachmentId, type ScheduledTaskId } from "@t3tools/contracts";
+import type { ScheduledTaskId } from "@t3tools/contracts/baseSchemas";
+import { ChatAttachment, ChatAttachmentId } from "@t3tools/contracts/chatAttachment";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

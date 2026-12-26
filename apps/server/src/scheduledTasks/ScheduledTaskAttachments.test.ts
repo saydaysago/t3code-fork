@@ -4,15 +4,10 @@ import * as NodeFS from "node:fs";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import {
-  type ChatAttachment,
-  ChatAttachmentId,
-  ProjectId,
-  ProviderInstanceId,
-  ScheduledTaskId,
-  type ScheduledTaskUpsertInput,
-  ThreadId,
-} from "@t3tools/contracts";
+import { ProjectId, ScheduledTaskId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type ChatAttachment, ChatAttachmentId } from "@t3tools/contracts/chatAttachment";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ScheduledTaskUpsertInput } from "@t3tools/contracts/scheduledTask";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";

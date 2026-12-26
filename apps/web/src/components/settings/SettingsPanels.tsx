@@ -95,7 +95,6 @@ import {
 } from "../chat/threadDetailsItems";
 import { isMacPlatform } from "../../lib/utils";
 import {
-  useEnvironmentProviders,
   useEnvironmentProvidersIgnoringCheckedAt,
   useEnvironments,
   usePrimaryEnvironmentId,

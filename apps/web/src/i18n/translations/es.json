@@ -11928,6 +11928,7 @@
   "ed6d7d499e49f776": ", en curso",
   "e2d530b6975f1016": "Descartar aviso de actualización del proveedor",
   "3cef7762c22f5fb1": "Descartar hasta que cambie el estado del proveedor",
+  "d83627cd3312f59d": ["Scheduled message: ", ["_gt_1"], ", sends ", ["_gt_2"]],
   "05253a0fb9013134": ["Scheduled message sends ", { "i": 1, "v": "v" }],
   "0d3c18666db35887": ["Acciones del grupo ", ["name"]],
   "e63f39d2dec63ede": "Desfijar grupo",

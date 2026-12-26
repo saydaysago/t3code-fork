@@ -11,7 +11,11 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import type { MenuAction } from "@react-native-menu/menu";
-import type { ChatAttachment, ChatFileAttachment, ChatImageAttachment } from "@t3tools/contracts";
+import type {
+  ChatAttachment,
+  ChatFileAttachment,
+  ChatImageAttachment,
+} from "@t3tools/contracts/chatAttachment";
 import * as Effect from "effect/Effect";
 import { msg, useGT, useLocale, useMessages } from "gt-react-native";
 import { useState } from "react";

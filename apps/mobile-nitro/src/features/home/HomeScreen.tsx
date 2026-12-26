@@ -1550,6 +1550,8 @@ function ChatsContent() {
             onToggle: () => toggleThreadGroup(entry.heading),
           },
         });
+      } else if (entry.type === "list-scheduled-send") {
+        continue;
       } else if (entry.type === "list-pending") {
         const environmentId = entry.pendingTask.environmentId;
         listRows.push({

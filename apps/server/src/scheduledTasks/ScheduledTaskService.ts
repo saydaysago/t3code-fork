@@ -1,5 +1,4 @@
 import {
-  type ChatAttachment,
   CommandId,
   MessageId,
   ScheduledTaskId,
@@ -7,7 +6,10 @@ import {
   type ProjectId,
   type RunId,
 } from "@t3tools/contracts/baseSchemas";
-import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@t3tools/contracts/chatAttachment";
+import {
+  type ChatAttachment,
+  PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
+} from "@t3tools/contracts/chatAttachment";
 import {
   managedPolicyDeniedMessage,
   managedRuntimeModeDenial,
@@ -81,7 +83,6 @@ import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as DueHint from "../scheduling/DueHint.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
-import { latestRootProviderFailure } from "@t3tools/shared/orchestrationV2ThreadError";
 import {
   latestExecutedRun,
   latestRootProviderFailure,
@@ -1738,6 +1739,7 @@ export const layer = Layer.effect(
         });
         const threadMode = scheduledTaskThreadMode(active);
 
+        const boundThreadId = active.threadId === null ? null : ThreadId.make(active.threadId);
         // The orchestrator queues a steer-or-start prompt that would not join the running turn as is.
         const boundMode = scheduledTaskEffectiveSendMode(active);
 

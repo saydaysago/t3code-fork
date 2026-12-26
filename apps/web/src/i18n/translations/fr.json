@@ -11991,6 +11991,7 @@
   "ed6d7d499e49f776": ", en cours",
   "e2d530b6975f1016": "Ignorer l’avis de mise à jour du fournisseur",
   "3cef7762c22f5fb1": "Ignorer jusqu’au prochain changement de statut du fournisseur",
+  "d83627cd3312f59d": ["Scheduled message: ", ["_gt_1"], ", sends ", ["_gt_2"]],
   "05253a0fb9013134": ["Scheduled message sends ", { "i": 1, "v": "v" }],
   "0d3c18666db35887": ["Actions du groupe ", ["name"]],
   "e63f39d2dec63ede": "Désépingler le groupe",

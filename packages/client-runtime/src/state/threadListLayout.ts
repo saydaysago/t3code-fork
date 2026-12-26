@@ -862,9 +862,7 @@ export interface ThreadListPendingListItem<
 }
 
 /** Fork: a scheduled message that will start a new thread, listed beside the unsent drafts. */
-export interface ThreadListScheduledSendListItem<
-  S extends ThreadListScheduledSendTask = ThreadListScheduledSendTask,
-> {
+export interface ThreadListScheduledSendListItem<S extends ThreadListScheduledSendTask = never> {
   readonly type: "list-scheduled-send";
   readonly key: string;
   readonly send: S;
@@ -917,7 +915,7 @@ export interface ThreadListProjectFolderMoreListItem {
 
 export type ThreadListRowItem<
   P extends ThreadListPendingTask = ThreadListPendingTask,
-  S extends ThreadListScheduledSendTask = ThreadListScheduledSendTask,
+  S extends ThreadListScheduledSendTask = never,
 > =
   | ThreadListThreadRow
   | ThreadListGroupListItem
@@ -1012,11 +1010,8 @@ function withThreadGroupHeadings<Row>(
 /** Compare rebuilt items by content so minute ticks and partition runs do not re-render every mounted row. */
 export function threadListRowsAreEqual<
   P extends ThreadListPendingTask,
-  S extends ThreadListScheduledSendTask = ThreadListScheduledSendTask,
->(
-  previous: ThreadListRowItem<P, S>,
-  item: ThreadListRowItem<P, S>,
-): boolean {
+  S extends ThreadListScheduledSendTask = never,
+>(previous: ThreadListRowItem<P, S>, item: ThreadListRowItem<P, S>): boolean {
   switch (item.type) {
     case "list-thread":
       return (
@@ -1142,7 +1137,7 @@ function createThreadListTimeLabelResolver(resolve: M) {
 
 export function buildThreadListRowItems<
   P extends ThreadListPendingTask,
-  S extends ThreadListScheduledSendTask = ThreadListScheduledSendTask,
+  S extends ThreadListScheduledSendTask = never,
 >(input: {
   readonly items: ReadonlyArray<ThreadListItem>;
   readonly pendingTasks: ReadonlyArray<P>;

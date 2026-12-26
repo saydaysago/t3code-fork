@@ -1,17 +1,13 @@
 // oxlint-disable effecttsgo/global-date -- "Send at…" works in the device's local calendar, like the native date pickers.
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type {
-  ChatAttachment,
-  EnvironmentId,
-  ModelSelection,
   OrchestrationV2CreationSource,
   OrchestrationV2ThreadLaunchWorkspaceStrategy,
-  ProjectId,
-  ProviderInteractionMode,
-  RuntimeMode,
-  ScheduledTask,
-  ScheduledTaskUpsertInput,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import type { ScheduledTask, ScheduledTaskUpsertInput } from "@t3tools/contracts/scheduledTask";
 
 /**
  * Fork: "Send at…" turns the composer draft into a one-time scheduled task bound to the

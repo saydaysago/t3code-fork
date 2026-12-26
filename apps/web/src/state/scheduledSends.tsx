@@ -1,8 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import { isPendingScheduledSend } from "@t3tools/client-runtime/schedule-send";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { EnvironmentId, ScheduledTask, ThreadId } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
+import * as Atom from "effect/reactivity/Atom";
 import { createContext, useContext } from "react";
 
 import { useEnvironment } from "./environments";
