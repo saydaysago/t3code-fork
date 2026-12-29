@@ -41,6 +41,22 @@ const UsageWindow = Schema.Struct({
 const UsageResponse = Schema.Struct({
   usage: Schema.Struct({ rolling: UsageWindow, weekly: UsageWindow, monthly: UsageWindow }),
 });
+// Fork: an OpenTokenUsage-tray snapshot, served by a host that holds the Go key so this one need not.
+const TraySnapshot = Schema.Struct({
+  lines: Schema.Array(
+    Schema.Struct({
+      label: Schema.String,
+      used: Schema.Finite,
+      resetsAt: Schema.optionalKey(Schema.NullOr(Schema.DateTimeUtcFromString)),
+    }),
+  ),
+  credentialFingerprint: Schema.optionalKey(Schema.String),
+});
+const TRAY_WINDOWS = {
+  Session: { id: "go_rolling", kind: "session", label: "Go session", windowDurationMins: 5 * 60 },
+  Weekly: { id: "go_weekly", kind: "weekly", label: "Go weekly", windowDurationMins: 7 * 24 * 60 },
+  Monthly: { id: "go_monthly", kind: "monthly", label: "Go monthly" },
+} as const;
 
 // Select before decoding so an OAuth or self-hosted connection cannot fall
 // through to another stored account. NULL-active rows predate the selection flag.
@@ -138,9 +154,40 @@ export const readOpenCodeGoUsageLimits = Effect.fn("readOpenCodeGoUsageLimits")(
     const storedKeys = [consoleKey, environmentKey, storedGoKey];
     const keys = [...new Set([...storedKeys, goKey].filter((key): key is string => Boolean(key)))];
     let apiKey = keys[0];
-    if (!apiKey) return unsupported;
-
     const client = yield* HttpClient.HttpClient;
+    if (!apiKey) {
+      // Fork: with no local Go key, read the usage a key-holding host reports.
+      const trayUrl = env.T3CODE_OPENCODE_GO_USAGE_URL?.trim();
+      if (!trayUrl) return unsupported;
+      const trayResponse = yield* client.execute(HttpClientRequest.get(trayUrl));
+      if (trayResponse.status < 200 || trayResponse.status >= 300)
+        return failed(`OpenCode Go usage source failed (HTTP ${trayResponse.status}).`);
+      const tray = yield* HttpClientResponse.schemaBodyJson(TraySnapshot)(trayResponse).pipe(
+        Effect.option,
+      );
+      if (Option.isNone(tray))
+        return failed("T3 Code could not read the OpenCode Go usage source.");
+      const trayWindows = tray.value.lines.flatMap((line): ServerProviderUsageWindow[] => {
+        const shape = TRAY_WINDOWS[line.label as keyof typeof TRAY_WINDOWS];
+        if (!shape) return [];
+        return [
+          {
+            ...shape,
+            usedPercent: clampPercent(line.used),
+            ...(line.resetsAt ? { resetsAt: DateTime.formatIso(line.resetsAt) } : {}),
+          },
+        ];
+      });
+      if (!trayWindows.length) return failed("The OpenCode Go usage source has no windows.");
+      const fingerprint = tray.value.credentialFingerprint;
+      return {
+        ...makeUsageLimits({ checkedAt, windows: trayWindows }),
+        ...(fingerprint && /^[0-9a-f]{64}$/.test(fingerprint)
+          ? { credentialFingerprint: fingerprint }
+          : {}),
+      };
+    }
+
     const readUsage = (key: string) =>
       client.execute(
         HttpClientRequest.get("https://opencode.ai/zen/go/v1/usage").pipe(

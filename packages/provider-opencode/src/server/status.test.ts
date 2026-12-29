@@ -100,6 +100,65 @@ it.effect("reads Go limits with the instance's XDG credentials and preserves res
   }),
 );
 
+it.effect("reads Go limits from the usage source when no local Go key exists", () =>
+  Effect.gen(function* () {
+    const resetsAt = "2026-09-17T12:00:00.000Z";
+    const fingerprint = "aba48e85c981a8edc1c9fb4575121accc7235fa55d0f8689f66f153de5566a37";
+    const limits = yield* readOpenCodeGoUsageLimits({
+      enabled: true,
+      serverUrl: "",
+      environment: {
+        XDG_DATA_HOME: "/instance/data",
+        OPENCODE_DB: ":memory:",
+        T3CODE_OPENCODE_GO_USAGE_URL: "http://tray.test/v1/usage/opencode-go",
+      },
+    }).pipe(
+      Effect.provideService(
+        FileSystem.FileSystem,
+        FileSystem.makeNoop({ readFileString: () => Effect.succeed("{}") }),
+      ),
+      Effect.provideService(
+        HttpClient.HttpClient,
+        HttpClient.make((request) => {
+          NodeAssert.equal(request.url, "http://tray.test/v1/usage/opencode-go");
+          NodeAssert.equal(request.headers.authorization, undefined);
+          return Effect.succeed(
+            HttpClientResponse.fromWeb(
+              request,
+              Response.json({
+                providerId: "opencode-go",
+                lines: [
+                  { type: "progress", label: "Session", used: 6, limit: 100, resetsAt },
+                  { type: "progress", label: "Weekly", used: 2, limit: 100, resetsAt },
+                  { type: "progress", label: "Monthly", used: 120, limit: 100, resetsAt: null },
+                  { type: "progress", label: "Other", used: 5, limit: 100, resetsAt },
+                ],
+                credentialFingerprint: fingerprint,
+              }),
+            ),
+          );
+        }),
+      ),
+      Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+    );
+    NodeAssert.equal(limits.unavailable, undefined);
+    NodeAssert.equal(limits.credentialFingerprint, fingerprint);
+    NodeAssert.deepEqual(
+      limits.windows.map(({ id, kind, usedPercent, resetsAt: reset }) => ({
+        id,
+        kind,
+        usedPercent,
+        reset,
+      })),
+      [
+        { id: "go_rolling", kind: "session", usedPercent: 6, reset: resetsAt },
+        { id: "go_weekly", kind: "weekly", usedPercent: 2, reset: resetsAt },
+        { id: "go_monthly", kind: "monthly", usedPercent: 100, reset: undefined },
+      ],
+    );
+  }),
+);
+
 it.effect(
   "uses the selected public Console key for Go limits, falling back only on auth rejection",
   () =>
